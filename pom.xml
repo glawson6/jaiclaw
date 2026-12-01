@@ -58,7 +58,7 @@
         <!-- Spring Boot 4.1 / Spring Framework 7 / Spring AI 2.0 stack.
              Embabel is on its GA line (1.5.x on Maven Central); see
              docs/spring-boot-4-upgrade/02-embabel-gate.md for how it got there. -->
-        <spring-boot.version>4.1.2</spring-boot.version>
+        <spring-boot.version>4.1.3</spring-boot.version>
         <!-- Spring AI held at 2.0.1 for 1.3.1: 2.0.2 (Anthropic Java SDK 2.72) makes
              Embabel 1.5.3's Anthropic client fail with 401 "invalid x-api-key" against
              an Anthropic-compatible proxy (MiniMax), while JaiClaw's own Spring AI
@@ -72,7 +72,7 @@
              a Spring Boot fat jar and application classes are invisible —
              ClassNotFoundException at JvmType.kt:65. jaiclaw-embabel-delegate
              pins the TCCL around every invocation (EmbabelInvocations.run). -->
-        <embabel-agent.version>1.5.3</embabel-agent.version>
+        <embabel-agent.version>1.5.4</embabel-agent.version>
         <spring-shell.version>4.0.3</spring-shell.version>
         <spring-cloud.version>2025.1.4</spring-cloud.version>
         <!-- GitHub Copilot Java SDK — the official com.github:copilot-sdk-java
@@ -81,7 +81,7 @@
              underlying auth is delegated to the local `gh copilot` CLI (see
              docs/user/COPILOT-INTEGRATION.md). Bytecode target is Java 17;
              works cleanly against JaiClaw's JDK 21 baseline. -->
-        <copilot-sdk.version>1.0.23</copilot-sdk.version>
+        <copilot-sdk.version>1.0.34</copilot-sdk.version>
 
         <!-- CVE version overrides — Boot 4.1 BOM re-evaluation:
              Tomcat 10.1 pin REMOVED (Boot 4 = Tomcat 11).
@@ -90,14 +90,14 @@
 
         <!-- Testing (Spock support restored in Boot 4.1 via Groovy 5) -->
         <spock.version>2.5-groovy-5.0</spock.version>
-        <groovy.version>5.0.8</groovy.version>
+        <groovy.version>5.1.3</groovy.version>
         <gmavenplus-plugin.version>5.1.0</gmavenplus-plugin.version>
 
         <!-- Third-party libraries -->
         <github-api.version>1.330</github-api.version>
-        <okhttp.version>4.12.0</okhttp.version>
+        <okhttp.version>5.5.1</okhttp.version>
         <okio.version>3.18.2</okio.version>
-        <line-bot-sdk.version>9.15.0</line-bot-sdk.version>
+        <line-bot-sdk.version>10.2.0</line-bot-sdk.version>
         <!--
             Camel promoted to the root POM (2026-09-08 CVE scan). Previously
             redeclared verbatim in 15 module POMs, which let
@@ -117,13 +117,22 @@
         <!--
             jsoup — CVE override, see dependencyManagement below.
         -->
-        <jsoup.version>1.23.2</jsoup.version>
+        <jsoup.version>1.24.1</jsoup.version>
+        <!-- Security pins (security-report-2026-11-16.md). jinjava < 2.8.5 shades an unrelocated
+             jsoup 1.15.3 (CVE-2026-75140, CVE-2026-71497); 2.8.5 shades 1.23.2. Transitive via
+             embabel-common-textio. guava < 33.7.2: CVE-2026-102554. org.json < 20260719: CVE-2026-59171. -->
+        <jinjava.version>2.8.5</jinjava.version>
+        <guava.version>33.8.0-jre</guava.version>
+        <org-json.version>20260814</org-json.version>
+        <!-- JJWT: single source of truth — was 0.13.0 hardcoded in jaiclaw-security and 0.12.6 in
+             jaiclaw-tools-security (dependency-update-report 2026-11-19). -->
+        <jjwt.version>0.13.0</jjwt.version>
         <!-- Plugins -->
         <maven-compiler-plugin.version>3.16.0</maven-compiler-plugin.version>
-        <maven-surefire-plugin.version>3.6.0</maven-surefire-plugin.version>
+        <maven-surefire-plugin.version>3.6.1</maven-surefire-plugin.version>
         <jkube.version>1.20.0</jkube.version>
         <dependency-check.version>13.0.0</dependency-check.version>
-        <jacoco-maven-plugin.version>0.8.15</jacoco-maven-plugin.version>
+        <jacoco-maven-plugin.version>0.8.16</jacoco-maven-plugin.version>
         <!--
             OSS Index credentials — supplied at invocation time via
             -DossIndex.user=... -DossIndex.token=... or CI secrets.
@@ -753,6 +762,36 @@
                 <groupId>org.jsoup</groupId>
                 <artifactId>jsoup</artifactId>
                 <version>${jsoup.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>com.hubspot.jinjava</groupId>
+                <artifactId>jinjava</artifactId>
+                <version>${jinjava.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>com.google.guava</groupId>
+                <artifactId>guava</artifactId>
+                <version>${guava.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>org.json</groupId>
+                <artifactId>json</artifactId>
+                <version>${org-json.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>io.jsonwebtoken</groupId>
+                <artifactId>jjwt-api</artifactId>
+                <version>${jjwt.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>io.jsonwebtoken</groupId>
+                <artifactId>jjwt-impl</artifactId>
+                <version>${jjwt.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>io.jsonwebtoken</groupId>
+                <artifactId>jjwt-jackson</artifactId>
+                <version>${jjwt.version}</version>
             </dependency>
             <!--
                 okio — CVE-2020-29582 (MEDIUM 5.3, CWE-276 insecure temp-file

@@ -161,6 +161,14 @@
                 <version>${maven-plugin-plugin.version}</version>
                 <configuration>
                     <goalPrefix>jaiclaw</goalPrefix>
+                    <!-- Pin the descriptor prerequisite to the project's Java version. The
+                         default "auto" takes the highest base class-file version on the
+                         plugin classpath, and org.jline:jline (via spring-shell-jline,
+                         Boot-managed 3.30.13+) ships its FFM terminal provider as Java 22
+                         bytecode. jline only loads that provider on JDK 22+, so the mojo
+                         still runs on 21; without this pin Maven 4-style prerequisite
+                         checks refuse to run the plugin on the project's own JDK. -->
+                    <requiredJavaVersion>${java.version}</requiredJavaVersion>
                 </configuration>
             </plugin>
             <plugin>
