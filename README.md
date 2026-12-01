@@ -21,8 +21,8 @@
 </p>
 
 <p align="center">
-  <a href="#architecture"><img src="https://img.shields.io/badge/Modules-168-informational" alt="168 Modules"></a>
-  <a href="jaiclaw-starters/"><img src="https://img.shields.io/badge/Starters-32-informational" alt="32 Starters"></a>
+  <a href="#architecture"><img src="https://img.shields.io/badge/Modules-173-informational" alt="173 Modules"></a>
+  <a href="jaiclaw-starters/"><img src="https://img.shields.io/badge/Starters-30-informational" alt="30 Starters"></a>
   <a href="#channels"><img src="https://img.shields.io/badge/Channels-11-blueviolet" alt="11 Channels"></a>
   <a href="#configuration"><img src="https://img.shields.io/badge/LLM%20Providers-11-green" alt="11 LLM Providers"></a>
   <a href="jaiclaw-examples/"><img src="https://img.shields.io/badge/Examples-43-yellow" alt="43 Examples"></a>
@@ -147,20 +147,22 @@ Surface-level evidence that this is a serious framework, not a demo:
 
 ## Architecture
 
-168 Maven modules, organized so consumers can take what they need and leave what they don't:
+173 Maven modules, organized so consumers can take what they need and leave what they don't:
 
 ```
-core/                11 modules — pure-Java domain model (jaiclaw-core has no Spring dep)
-channels/            11 modules — one per messaging platform (adds line, matrix, googlechat, whatsapp)
-extensions/          50 modules — opt-in capabilities (voice, browser, identity, pipeline, compliance,
-                                  agentmind, kanban, pipeline-authoring, pipeline-studio, session-redis,
-                                  web-errors, github-copilot, …)
+core/                12 modules — pure-Java domain model (jaiclaw-core has no Spring dep), tools,
+                                  agent runtime, skills (+ security scanner), security, gateway
+channels/            12 modules — one per messaging platform (telegram, slack, discord, email, sms,
+                                  signal, teams, whatsapp, line, matrix, googlechat, webhook)
+extensions/          53 modules — opt-in capabilities (voice, browser, identity, pipeline, compliance,
+                                  agentmind, kanban, pipeline-authoring, pipeline-processors,
+                                  session-redis, web-errors, github-copilot, …)
 apps/                 7 modules — runnable Spring Boot apps (gateway, shell, CLI, cron-manager,
                                   pipeline-studio SPA, shared shell-commands)
-jaiclaw-starters/    32 modules — Spring Boot starters for downstream consumers
+jaiclaw-starters/    30 modules — Spring Boot starters for downstream consumers
 jaiclaw-examples/    43 modules — runnable example applications
-tools/                4 modules — CLI-oriented tools (perplexity, project-scaffolder, prompt-analyzer,
-                                  rest-cli-architect)
+tools/                5 modules — CLI-oriented tools (perplexity, project-scaffolder, prompt-analyzer,
+                                  rest-cli-architect, skill-creator)
 ```
 
 The core module graph:
@@ -171,7 +173,7 @@ jaiclaw-channel-api       ChannelAdapter SPI, attachments, channel registry
 jaiclaw-config            @ConfigurationProperties records
 jaiclaw-tools             Tool registry + built-in tools + Spring AI bridge + Embabel bridge
 jaiclaw-agent             Agent runtime, session management, prompt building
-jaiclaw-skills            Skill loader + versioning + tenant-aware registry
+jaiclaw-skills            Skill loader + versioning + tenant-aware registry + security scanner (1.4.0)
 jaiclaw-plugin-sdk        Plugin SPI, lifecycle hooks, discovery
 jaiclaw-memory            Memory search (in-memory + vector store)
 jaiclaw-security          JWT auth, tenant resolution, SecurityContext
@@ -510,6 +512,8 @@ JAICLAW_API_KEY=my-custom-key ./start.sh local
 ```
 
 For production deployments, enable the `security-hardened` Spring profile to turn on HMAC webhook verification, SSRF guards, workspace path boundaries, timing-safe API key comparison, and ECDH agent-to-agent key exchange. See [docs/user/PRODUCTION-DEPLOYMENT.md § 9 Security hardening](docs/user/PRODUCTION-DEPLOYMENT.md). The profile sets the verify flags but cannot set your secrets — as of 1.3.0 a verify flag without its secret **rejects** every webhook rather than silently accepting them.
+
+**Skill security scanning (1.4.0).** A skill is prose that lands in the model's context, so a hostile `SKILL.md` is a prompt-injection vector whose payload is built to be invisible to a reader — Unicode TAG and zero-width characters, hidden HTML, base64 "config", pipe-to-shell installs. Every skill (bundled, workspace, learned) now passes through `SkillSecurityScanner` before it is parsed; HIGH/CRITICAL findings refuse the skill and log the exact line and fix (`jaiclaw.skills.security.mode=block|warn|off`). The same scanner is the `skill_scan` agent tool and a Claude Code skill-pack under `core/jaiclaw-skills/skill-pack/`. See [docs/user/SKILLS.md](docs/user/SKILLS.md#vetting-third-party-skills).
 
 **Human-in-the-loop approval (1.3.0).** Tools can be floored to `PROMPT_ALWAYS` or `DENY` per agent, and the shipped chat handler asks a configured approver and waits for a reply such as `yes K7Q4` — every request carries a code so an answer can never be applied to a different call than the one the approver read. An approval that cannot be obtained is a denial. See [docs/user/BUDGETS-AND-GUARDS.md](docs/user/BUDGETS-AND-GUARDS.md) and [SECURITY.md](SECURITY.md) for the defaults worth knowing.
 
