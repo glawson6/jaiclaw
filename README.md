@@ -135,7 +135,7 @@ Multi-channel out of the box — Telegram, Slack, Discord, Email, SMS, Signal, T
 Surface-level evidence that this is a serious framework, not a demo:
 
 - **API stability program** — `@Stable` / `@Experimental` / `@Internal` markers on every public top-level type. 20+ `@Stable` SPIs already committed-to for 1.0. JSpecify `@NullMarked` at the package level. ([details](core/jaiclaw-core/src/main/java/io/jaiclaw/core/api/))
-- **31 Spring Boot starters** — take what you need, leave what you don't. The starter uses 84 `@ConditionalOnMissingBean`, 29 `@ConditionalOnClass`, and 20 `@ConditionalOnProperty` so starters don't fight each other or force unwanted dependencies. ([list](jaiclaw-starters/))
+- **30 Spring Boot starters** — take what you need, leave what you don't. The starter uses 84 `@ConditionalOnMissingBean`, 29 `@ConditionalOnClass`, and 20 `@ConditionalOnProperty` so starters don't fight each other or force unwanted dependencies. ([list](jaiclaw-starters/))
 - **Multi-tenancy is wired at the framework level** — `jaiclaw.tenant.mode: single | multi` flips per-tenant isolation across sessions, memory, skills, audit, and secrets without code changes. ([details](docs/user/JAICLAW-FROM-PERSONAL-TO-ENTERPRISE.md))
 - **Kubernetes-ready** — JKube produces multi-arch (`linux/amd64` + `linux/arm64`) container images. The gateway is stateless and horizontally scalable. Distributed memory backends supported. ([Production Deployment](docs/user/PRODUCTION-DEPLOYMENT.md))
 - **22 plugin lifecycle hooks** — intercept before/after LLM calls, tool execution, message pipeline, context compaction, session events. Reshape the entire agent behavior without forking. ([hook events](core/jaiclaw-core/src/main/java/io/jaiclaw/core/hook/event/))

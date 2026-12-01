@@ -58,7 +58,7 @@ behaviour notes in [`releases/release-1.3.1.md`](../../releases/release-1.3.1.md
 
 ### Breaking changes
 
-None. The `default-tool-profile` flip to `MINIMAL` remains scheduled for 1.4.0.
+None. The `default-tool-profile` flip to `MINIMAL` remains scheduled for 1.4.0 *(since moved to 1.5.0 — built for 1.4.0 and held back; see the 1.4.0 entry above)*.
 
 ## 1.3.0 (2026-10-07)
 
