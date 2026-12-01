@@ -1,6 +1,9 @@
 package io.jaiclaw.skills;
 
 import io.jaiclaw.core.skill.SkillDefinition;
+import io.jaiclaw.skills.security.SkillScanPolicy;
+import io.jaiclaw.skills.security.SkillScanReport;
+import io.jaiclaw.skills.security.SkillSecurityScanner;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -17,6 +20,14 @@ import java.util.stream.Stream;
 /**
  * Loads skill definitions from bundled resources and workspace directories.
  * Skills are markdown files (SKILL.md) with optional YAML frontmatter.
+ *
+ * <p>Every skill file passes through {@link SkillSecurityScanner} before it is
+ * parsed. What happens with the findings is decided by the {@link SkillScanPolicy}
+ * (default: refuse the skill at HIGH or above and log the findings at ERROR;
+ * log milder findings at WARN). Skill text goes straight into the model's
+ * context, so a skill carrying invisible characters, injected instructions or
+ * exfiltration commands is a prompt-injection vector, not a config error — the
+ * gate exists so that a human never has to spot those by eye.
  */
 public class SkillLoader {
 
@@ -28,13 +39,29 @@ public class SkillLoader {
 
     private final SkillMarkdownParser parser = new SkillMarkdownParser();
     private final SkillEligibilityChecker eligibilityChecker;
+    private final SkillSecurityScanner scanner = new SkillSecurityScanner();
+    private final SkillScanPolicy scanPolicy;
 
     public SkillLoader() {
         this(new SkillEligibilityChecker());
     }
 
     public SkillLoader(SkillEligibilityChecker eligibilityChecker) {
+        this(eligibilityChecker, SkillScanPolicy.DEFAULT);
+    }
+
+    /**
+     * @param eligibilityChecker platform / binary eligibility filter
+     * @param scanPolicy         what to do with security-scan findings; null means
+     *                           {@link SkillScanPolicy#DEFAULT}
+     */
+    public SkillLoader(SkillEligibilityChecker eligibilityChecker, SkillScanPolicy scanPolicy) {
         this.eligibilityChecker = eligibilityChecker;
+        this.scanPolicy = scanPolicy == null ? SkillScanPolicy.DEFAULT : scanPolicy;
+    }
+
+    public SkillScanPolicy scanPolicy() {
+        return scanPolicy;
     }
 
     /**
@@ -239,12 +266,73 @@ public class SkillLoader {
         try {
             String content = Files.readString(path, StandardCharsets.UTF_8);
             String filename = path.getFileName().toString();
+            if (!passesSecurityGate(path, content)) {
+                return;
+            }
             var skill = parser.parse(filename, content);
             target.add(skill);
             log.debug("Loaded skill: {}", skill.name());
         } catch (Exception e) {
             log.warn("Failed to parse skill file: {}", path, e);
         }
+    }
+
+    /**
+     * Runs the security scanner and applies the policy. Returns {@code false}
+     * when the skill must not be loaded.
+     *
+     * <p>For skills on the default filesystem the whole skill directory is
+     * scanned (helper scripts and sibling files count); skills inside a jar
+     * are scanned from their {@code SKILL.md} content only. A scanner failure
+     * is a refusal in {@code block} mode — a skill that cannot be scanned must
+     * not reach the model, and a skill package that <em>makes</em> the scanner
+     * fail is itself suspect — and a WARN-and-load in {@code warn} mode. The
+     * agent keeps starting either way; only that skill is affected.
+     */
+    private boolean passesSecurityGate(Path path, String content) {
+        if (!scanPolicy.enabled()) return true;
+        SkillScanReport report;
+        try {
+            Path parent = path.getParent();
+            boolean onDisk = path.getFileSystem() == FileSystems.getDefault();
+            if (onDisk && parent != null && Files.isDirectory(parent)) {
+                report = scanner.scanDirectory(parent);
+            } else {
+                report = scanner.scan(path.toString(), content);
+            }
+        } catch (Exception e) {
+            if (scanPolicy.mode() == SkillScanPolicy.Mode.BLOCK) {
+                log.error("REFUSING to load skill {} — security scan could not run (mode=block). "
+                        + "Set jaiclaw.skills.security.mode=warn to load unscanned skills.", path, e);
+                return false;
+            }
+            log.warn("Skill security scan failed for {} — loading without a scan (mode={})", path, scanPolicy.mode(), e);
+            return true;
+        }
+        switch (scanPolicy.decide(report)) {
+            case BLOCK -> {
+                log.error("REFUSING to load skill {} — security scan verdict {}. Findings:\n{}"
+                        + "Set jaiclaw.skills.security.mode=warn to load anyway after reviewing, or fix the skill.",
+                        path, report.summary(), report.toText());
+                return false;
+            }
+            case LOAD_WITH_WARNING -> {
+                if (report.hasFindingAtLeast(scanPolicy.blockAt())) {
+                    log.warn("Skill {} loaded with security findings at or above {} (mode=warn): {}\n{}",
+                            path, scanPolicy.blockAt(), report.summary(), report.toText());
+                } else {
+                    log.info("Skill {} loaded with review-level security notes: {} — run skill_scan for details",
+                            path, report.summary());
+                    log.debug("Skill {} security findings:\n{}", path, report.toText());
+                }
+            }
+            case LOAD -> {
+                if (!report.findings().isEmpty()) {
+                    log.debug("Skill {} security scan: {}", path, report.summary());
+                }
+            }
+        }
+        return true;
     }
 
     private List<SkillDefinition> filterEligible(List<SkillDefinition> skills) {

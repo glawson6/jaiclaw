@@ -216,7 +216,12 @@ YAML
 ./mvnw spring-boot:run -pl :my-app
 # look for: "Loaded skill: my-team-style (version 1.0.0)"
 
-# 4. Hit it
+# 4. Scan it — the loader will refuse it at startup if this says REJECT
+#    (same scanner the skill_scan tool and the Claude Code skill-pack use)
+jbang core/jaiclaw-skills/skill-pack/plugins/skill-security/skills/skill-security-scan/scripts/SkillScan.java \
+  ~/.jaiclaw/skills/my-team-style
+
+# 5. Hit it
 curl -X POST http://localhost:8080/api/chat -d '{"sessionId":"t","message":"..."}'
 ```
 

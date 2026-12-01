@@ -1,0 +1,22 @@
+{
+  "$schema": "https://anthropic.com/claude-code/marketplace.schema.json",
+  "name": "jaiclaw-skill-security",
+  "description": "Local marketplace exposing JaiClaw's skill security scanner as a Claude Code plugin/skill.",
+  "owner": {
+    "name": "TapTech",
+    "email": "gregory.lawson@taptech.net"
+  },
+  "plugins": [
+    {
+      "name": "skill-security",
+      "description": "Security-scan a candidate skill (SKILL.md + sibling files) for invisible Unicode, hidden markup, injected instructions, phone-home beacons, credential exfiltration and pipe-to-shell installs before installing it.",
+      "version": "0.1.0",
+      "author": {
+        "name": "TapTech",
+        "email": "gregory.lawson@taptech.net"
+      },
+      "source": "./plugins/skill-security",
+      "category": "security"
+    }
+  ]
+}

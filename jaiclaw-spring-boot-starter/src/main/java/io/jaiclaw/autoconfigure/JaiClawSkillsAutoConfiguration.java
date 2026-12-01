@@ -1,9 +1,16 @@
 package io.jaiclaw.autoconfigure;
 
+import io.jaiclaw.config.JaiClawProperties;
+import io.jaiclaw.config.SkillsProperties;
+import io.jaiclaw.skills.SkillEligibilityChecker;
 import io.jaiclaw.skills.SkillLoader;
+import io.jaiclaw.skills.security.SkillScanPolicy;
+import io.jaiclaw.skills.security.SkillScanTool;
+import io.jaiclaw.skills.security.SkillSecurityScanner;
 
 import org.springframework.boot.autoconfigure.AutoConfiguration;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.context.annotation.Bean;
 
 /**
@@ -28,7 +35,27 @@ public class JaiClawSkillsAutoConfiguration {
 
     @Bean
     @ConditionalOnMissingBean
-    public SkillLoader skillLoader() {
-        return new SkillLoader();
+    public SkillLoader skillLoader(JaiClawProperties properties) {
+        SkillsProperties.SecurityProperties security = properties.skills().security();
+        return new SkillLoader(new SkillEligibilityChecker(),
+                SkillScanPolicy.of(security.mode(), security.blockAt()));
+    }
+
+    @Bean
+    @ConditionalOnMissingBean
+    public SkillSecurityScanner skillSecurityScanner() {
+        return new SkillSecurityScanner();
+    }
+
+    /**
+     * {@code skill_scan} agent tool. Picked up by {@code ToolBeanDiscovery} like
+     * any other {@code ToolCallback} bean; opt out with
+     * {@code jaiclaw.skills.security.tool-enabled=false}.
+     */
+    @Bean
+    @ConditionalOnMissingBean
+    @ConditionalOnProperty(name = "jaiclaw.skills.security.tool-enabled", havingValue = "true", matchIfMissing = true)
+    public SkillScanTool skillScanTool(SkillSecurityScanner scanner) {
+        return new SkillScanTool(scanner);
     }
 }

@@ -170,6 +170,49 @@ the audit trail and MCP resource listings but not enforced. Bump it
 when you change skill content so downstream consumers (other agents
 calling via MCP) can detect drift.
 
+## Vetting third-party skills (`skill-security-scan`)
+
+A skill is prose that lands in the model's context, so a hostile skill is a
+prompt-injection vector rather than a config mistake, and the payload is built
+to be invisible to a person reading the rendered Markdown: Unicode TAG
+characters that render as nothing, zero-width runs, bidi overrides, HTML
+comments, `display:none` spans, base64 "config", link text that lies about its
+target. JaiClaw ships one deterministic scanner, `SkillSecurityScanner`
+(`jaiclaw-skills`, pure Java), and exposes it in three places so the verdict is
+the same everywhere:
+
+| Surface | What it does |
+|---|---|
+| `SkillLoader` gate | Every SKILL.md (bundled, workspace, learned) is scanned before it is parsed. Default policy refuses skills with a HIGH or CRITICAL finding and logs the findings at ERROR; MEDIUM findings load with a WARN. |
+| `skill_scan` agent tool | CODING/FULL profiles. Takes `path` (SKILL.md or skill directory) or `content`, returns PASS / REVIEW / REJECT with each finding's location, decoded hidden text, and a fix. Paths are confined to the workspace and `~/.jaiclaw` (only `~/.jaiclaw` when no workspace is known), symbolic links inside a skill are reported rather than followed, and only skills can be scanned, so it is not a file reader. The bundled `skill-security-scan` skill tells the agent when and how to use it. |
+| Claude Code skill-pack | `core/jaiclaw-skills/skill-pack/` — a JBang script (`scripts/SkillScan.java`) that compiles the same scanner from source, plus a Claude Code SKILL.md. See its README for installing it into `.claude/skills/`. |
+
+What it detects: invisible Unicode (TAG / zero-width / bidi / private-use /
+control characters and their escape forms, with hidden payloads decoded),
+hidden markup, instruction-override and concealment phrases, role-spoofing
+tokens, beacon and paste endpoints, raw-IP and credentialed URLs, uploads that
+read secrets or credential files, DNS exfiltration, pipe-to-shell and
+decode-and-run installs, reverse shells, persistence hooks, destructive
+commands, anti-forensics, obfuscation, base64/hex blobs (decoded and
+re-scanned), hard-coded credentials, homoglyphs, and structural tricks
+(`alwaysInclude: true`, suspicious `requiredBins`, whitespace padding,
+deceptive links, binaries in the package).
+
+Configuration:
+
+```yaml
+jaiclaw:
+  skills:
+    security:
+      mode: block        # block (default) | warn | off
+      block-at: high     # info | low | medium | high (default) | critical
+      tool-enabled: true # register the skill_scan agent tool
+```
+
+When a legitimate skill is refused, the ERROR log shows the exact finding and
+line. Fix the skill (the remediation text says how) rather than lowering the
+policy; `mode: warn` is for triage, not for production.
+
 ## Where to next
 
 - [How to create skills](../faqs/how-to-create-skills.md) — older,

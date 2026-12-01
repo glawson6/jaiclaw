@@ -1,0 +1,9 @@
+{
+  "name": "skill-security",
+  "description": "Security-scan a candidate skill before installing it. Backed by JaiClaw's SkillSecurityScanner via JBang — the same engine that gates skill loading inside JaiClaw.",
+  "version": "0.1.0",
+  "author": {
+    "name": "TapTech",
+    "email": "gregory.lawson@taptech.net"
+  }
+}
