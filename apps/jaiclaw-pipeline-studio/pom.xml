@@ -24,8 +24,8 @@
           just 404s until someone runs `-Pfrontend`).
         -->
         <frontend.skip>true</frontend.skip>
-        <node.version>v20.11.1</node.version>
-        <npm.version>10.5.0</npm.version>
+        <node.version>v22.23.5</node.version>
+        <npm.version>10.9.9</npm.version>
     </properties>
 
     <dependencies>
