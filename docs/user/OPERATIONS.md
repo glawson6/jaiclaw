@@ -966,7 +966,7 @@ SPRING_PROFILES_ACTIVE=security-hardened ./start.sh local
 | `jaiclaw.security.timing-safe-api-key` | `false` | Constant-time API key comparison via `MessageDigest.isEqual()` |
 | `jaiclaw.gateway.admin.estop.endpoint-enabled` + `role` | `false` / blank | **1.3.0.** `/actuator/jaiclaw-estop` is off by default; its POST is role-guarded and a blank role **denies**. `bin/jaiclaw pause\|resume` needs no HTTP surface |
 
-Two related 1.3.0 behaviours that are not flags: a tool floored to `PROMPT_ALWAYS` with no `ToolApprovalHandler` registered is **denied**, not executed (opt in to the chat handler with `jaiclaw.approval.chat.enabled=true` — see [BUDGETS-AND-GUARDS.md](BUDGETS-AND-GUARDS.md)), and `jaiclaw.security.default-tool-profile` still defaults to `FULL` with a startup warning; set it to `MINIMAL` explicitly now, the default flips in 1.4.0.
+Two related 1.3.0 behaviours that are not flags: a tool floored to `PROMPT_ALWAYS` with no `ToolApprovalHandler` registered is **denied**, not executed (opt in to the chat handler with `jaiclaw.approval.chat.enabled=true` — see [BUDGETS-AND-GUARDS.md](BUDGETS-AND-GUARDS.md)), and `jaiclaw.security.default-tool-profile` still defaults to `FULL` with a startup warning; set it to `MINIMAL` explicitly now — the default flips in 1.5.0 (built for 1.4.0, held back to keep that release additive).
 
 ### Rate limiting
 
@@ -1279,6 +1279,36 @@ The plugin runs during the `verify` phase and gracefully skips modules without `
 See [Token Usage Logging](#token-usage-logging) for how to enable detailed request/response tracing.
 
 ---
+
+
+### Skill security scanning (1.4.0)
+
+Every `SKILL.md` — bundled, workspace, learned — is scanned by
+`SkillSecurityScanner` before it is parsed, because skill text goes straight
+into the model's context and a hostile skill is a prompt-injection vector whose
+payload is built to be invisible to a reader (TAG / zero-width Unicode, hidden
+HTML, base64 "config", deceptive links, pipe-to-shell installs).
+
+```yaml
+jaiclaw:
+  skills:
+    security:
+      mode: block        # block (default) | warn | off
+      block-at: high     # info | low | medium | high (default) | critical
+      tool-enabled: true # register the skill_scan agent tool (CODING/FULL)
+```
+
+| Setting | Effect |
+|---|---|
+| `mode: block` (default) | A skill with a finding at or above `block-at` is **refused** and the findings are logged at ERROR with file, line and fix. MEDIUM findings load with a WARN. A scanner failure also refuses. |
+| `mode: warn` | Everything loads; findings at or above `block-at` log at WARN, milder ones at INFO. For triage, not production. |
+| `mode: off` | No scanning. |
+
+When a legitimate skill is refused, fix the skill (the remediation text says
+how) rather than lowering the policy. The same scanner is available as the
+`skill_scan` agent tool and as a Claude Code skill-pack
+(`core/jaiclaw-skills/skill-pack/`, JBang) — see
+[SKILLS.md § Vetting third-party skills](SKILLS.md#vetting-third-party-skills).
 
 ## Pipeline Configuration
 

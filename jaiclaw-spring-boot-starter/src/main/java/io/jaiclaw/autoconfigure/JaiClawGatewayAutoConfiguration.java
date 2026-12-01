@@ -148,7 +148,7 @@ public class JaiClawGatewayAutoConfiguration {
                         + "requests that carry no authenticated tool profile (api-key mode, "
                         + "mode=none, and every channel-originated message) receive unrestricted "
                         + "tool access. Set it explicitly to silence this warning; MINIMAL is "
-                        + "now a usable profile. The default flips to MINIMAL in 1.4.0.");
+                        + "now a usable profile. The default flips to MINIMAL in 1.5.0.");
             }
         } catch (IllegalArgumentException e) {
             throw new IllegalStateException(

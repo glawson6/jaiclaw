@@ -158,10 +158,10 @@ first. These are the framework's defaults **without** the `soc2` profile.
 
 - **`jaiclaw.security.default-tool-profile` defaults to `FULL`.** Any request
   arriving without an authenticated tool profile — which is every request in
-  `api-key` mode, every channel-originated message, and the `permitAll`
-  `/webhook/**` path — reaches the complete tool surface, including shell,
-  filesystem and browser. `profile=soc2` sets `MINIMAL`. The framework default
-  becomes `MINIMAL` in 1.3.0.
+  `api-key` mode without a role mapping, every channel-originated message, and
+  the `permitAll` `/webhook/**` path — reaches the complete tool surface,
+  including shell, filesystem and browser. `profile=soc2` sets `MINIMAL`. The
+  framework default becomes `MINIMAL` in 1.5.0 (held back from 1.4.0).
 - **Actuator endpoints perform no authorization of their own.**
   `/actuator/jaiclaw-estop` is state-mutating and can pause every agent in the
   deployment. Front `/actuator/**` with the same authentication as the rest of

@@ -2,6 +2,44 @@
 
 This document tracks notable changes between JaiClaw releases.
 
+## 1.4.0 (2026-11-30)
+
+### Default tool profile — flip deferred to 1.5.0
+
+`jaiclaw.security.default-tool-profile` **still defaults to `FULL`.** The flip
+to `MINIMAL` promised since 1.2.0 was implemented and verified for 1.4.0, then
+held back so this release is additive; it is the first item for 1.5.0. Set
+`default-tool-profile: MINIMAL` explicitly now — the read-only working set is
+usable since 1.3.0 and the startup warning stops once the property is set.
+
+### Skill security scanning
+
+Every `SKILL.md` — bundled, workspace, learned — passes through
+`SkillSecurityScanner` before it reaches the model; HIGH/CRITICAL findings
+refuse the skill by default (`jaiclaw.skills.security.mode`). The same scanner
+is the `skill_scan` agent tool and a Claude Code skill-pack (JBang). It finds
+what a reader cannot see: invisible Unicode, hidden markup, injected
+instructions, beacons, exfiltration, pipe-to-shell installs, encoded payloads,
+embedded credentials.
+
+### Dependencies and security
+
+Spring Boot 4.1.3 (Spring Security 7.1.3 — five CVEs published 2026-11-19),
+Embabel 1.5.4, jinjava 2.8.5 pinned (Embabel's 2.8.3 bundled an unrelocated
+jsoup 1.15.3 with two 2026 CVEs), Guava 33.8.0, org.json 20260814, jsoup 1.24.1,
+jline-reader 3.30.15, Groovy 5.1.3, Playwright 1.65.1, Copilot SDK 1.0.34, LINE
+SDK 10.2.0, Studio frontend on js-yaml 4.3.2 / Vite 8 / Vitest 5 / Node 22
+(`npm audit` 0). Spring AI held at 2.0.1: 2.0.3 fixes 13 CVEs but moves the
+Anthropic SDK to 2.75, the family that broke Embabel behind an
+Anthropic-compatible proxy at 2.72 — pending the e2e trial.
+
+### Breaking changes
+
+- Skills with HIGH+ scan findings are refused at load time.
+- `SkillsProperties` gained a fourth component (`security`).
+
+See [`releases/release-1.4.0.md`](../../releases/release-1.4.0.md).
+
 ## 1.3.1 (2026-10-26)
 
 ### Dependency refresh

@@ -170,14 +170,16 @@ Requests that carry no authenticated tool profile fall back to
 ```yaml
 jaiclaw:
   security:
-    default-tool-profile: MINIMAL    # 1.2.0 default is FULL
+    default-tool-profile: MINIMAL    # the default is still FULL; flips to MINIMAL in 1.5.0
 ```
 
-> ⚠️ **This defaults to `FULL` in 1.2.0 and becomes `MINIMAL` in 1.3.0.** `FULL`
-> means api-key callers and every channel-originated message reach the complete
-> tool surface — shell, filesystem, browser. The permissive default is retained
-> for one minor so the security work does not silently strip access from existing
-> deployments. Set it explicitly.
+> ⚠️ **This defaults to `FULL` through 1.4.0 and becomes `MINIMAL` in 1.5.0.**
+> `FULL` means api-key callers without a role mapping and every
+> channel-originated message reach the complete tool surface — shell,
+> filesystem, browser. `MINIMAL` (`file_read`, `web_search`, `web_fetch`,
+> `tool_search`, ASCII rendering, `glob`/`grep`, read-only task and wiki tools)
+> is usable since 1.3.0. Set it explicitly, and map roles to profiles under
+> `jaiclaw.security.role-mapping.role-to-profile` for the keys that need more.
 
 The `/webhook/**` path is independently clamped to `WEBHOOK_SAFE` regardless of
 this setting, because it is `permitAll` and its payload is attacker-controlled.

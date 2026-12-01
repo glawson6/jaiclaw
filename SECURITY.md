@@ -112,12 +112,11 @@ Several security knobs are **opt-in** by design:
 ### Authentication (1.2.0)
 
 - **`jaiclaw.security.default-tool-profile`** — the profile applied when no
-  authenticated tool profile is present. **Defaults to `FULL` in 1.2.0**,
-  which is fail-*open*: api-key callers and every channel-originated message
-  reach the complete tool surface. The permissive default was kept for one
-  minor so the fix did not silently strip access from existing deployments.
-  **Set it explicitly.** It becomes `MINIMAL` in 1.4.0 (moved from 1.3.0 — see
-  "Known weak defaults" below).
+  authenticated tool profile is present (api-key callers whose key has no role
+  mapping, `mode=none`, channel-originated messages). **Defaults to `FULL`**,
+  which is fail-*open*: those callers reach the complete tool surface. The flip
+  to `MINIMAL` was built for 1.4.0 and held back; **it lands in 1.5.0**. Set it
+  explicitly now (see "Known weak defaults" below).
 - **`jaiclaw.security.api-keys[]`** — replaces the single shared key. Each key
   binds to exactly one tenant and one role, so revoking a capability is
   deleting one key and a leaked key exposes one (tenant, role) pair. The
@@ -139,17 +138,18 @@ See [`docs/user/API-KEY-AUTHENTICATION.md`](docs/user/API-KEY-AUTHENTICATION.md)
 
 Stated plainly so operators can decide rather than discover:
 
-- **`default-tool-profile` is `FULL`** — still, in 1.3.0. The 1.2.0 release
-  notes said this would flip to `MINIMAL` in 1.3.0; **it now flips in 1.4.0**,
-  and the reason is worth stating rather than burying. Flipping it in 1.3.0
-  would have removed **7 of the 8 default built-in tools**, because
-  `ToolDefinition`'s convenience constructors default the tag set to
-  `Set.of(FULL)` — so most tools were FULL-only by accident, not by decision.
-  1.3.0 retags the read-only tools so `MINIMAL` grants a usable working set
-  (`file_read`, `web_search`, `web_fetch`, ASCII rendering, read-only task and
+- **`default-tool-profile` is `FULL`** — still, in 1.4.0. The 1.2.0 notes said
+  1.3.0, the 1.3.0 notes said 1.4.0; the flip to `MINIMAL` was implemented and
+  verified for 1.4.0 and then **held back so 1.4.0 is additive** (the skill
+  scanner and the dependency refresh carry no migration). **It lands in 1.5.0.**
+  Why it took this long: before 1.3.0 retagged the read-only tools,
+  `ToolDefinition`'s convenience constructors defaulted every tool to
+  `Set.of(FULL)`, so `MINIMAL` would have removed 7 of the 8 default built-ins.
+  Since 1.3.0 `MINIMAL` grants a usable working set (`file_read`, `web_search`,
+  `web_fetch`, `tool_search`, ASCII rendering, `glob`/`grep`, read-only task and
   wiki tools) and `WEBHOOK_SAFE` grants what its documentation always claimed.
-  **Set it explicitly now** — `MINIMAL` is viable today, and the startup warning
-  now fires only when the value is unset, so setting it deliberately silences it.
+  **Set it explicitly now** — the startup warning fires only while the value is
+  unset, so a deliberate choice silences it.
 - **Actuator endpoints perform no authorization of their own**, with one
   exception. `/actuator/jaiclaw-estop` is state-mutating and can pause every
   agent in the deployment, so as of 1.3.0 it is **off by default**

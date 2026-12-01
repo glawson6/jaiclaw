@@ -11,10 +11,12 @@ particular `IterationBudget`, `SubAgentLauncher`, `ToolSearch`, ESTOP and
 verification, actuator/tool-profile hardening — none of which is this plan. The
 scope below (A2A, checkpoints + rollback, prompt-cache discipline, code-execution
 sandbox, `/goal` `/loop` `/heartbeat`, session search, credential pools,
-`clarify`, context-file injection) is intact and **unstarted**, and is the
-candidate scope for **1.4.0** alongside the `default-tool-profile` flip to
-`MINIMAL` and the Part E Logto adapter. Read every "1.3.0" below as "the next
-feature release".
+`clarify`, context-file injection) is intact and **unstarted**. 1.4.0
+(2026-11-30) shipped the skill security scanner and a dependency refresh
+instead, so this scope — with the `default-tool-profile` flip to `MINIMAL`
+(built for 1.4.0, held back) and the Part E Logto adapter — is the candidate
+scope for **1.5.0**. Read every "1.3.0" below as "the next feature
+release".
 
 ---
 

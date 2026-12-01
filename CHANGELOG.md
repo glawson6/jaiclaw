@@ -11,8 +11,66 @@ hints, full lists of new examples), see `releases/release-X.Y.Z.md`.
 
 ## [Unreleased]
 
-In progress on the `1.4.0-SNAPSHOT` line. Owed: `jaiclaw.security.default-tool-profile`
-flips `FULL` → `MINIMAL`; Part E Logto adapter; per-tool OAuth scopes.
+Next on the `1.5.0-SNAPSHOT` line. Owed: **`jaiclaw.security.default-tool-profile`
+flips `FULL` → `MINIMAL`** (built and verified for 1.4.0, held back to keep 1.4.0
+additive — see the release notes); Spring AI 2.0.3 once the Embabel e2e trial
+passes; Part E Logto adapter; per-tool OAuth scopes; the A2A / checkpoint scope
+in `docs/issues/IMPLEMENTATION-PLAN-1.3.0.md`.
+
+## [1.4.0] — 2026-11-30
+
+The *skill-security* release. Full notes:
+[`releases/release-1.4.0.md`](releases/release-1.4.0.md).
+
+### Changed (breaking)
+
+- **Skills with HIGH/CRITICAL scan findings are refused at load time**
+  (`jaiclaw.skills.security.mode=block`, `block-at=high` by default; `warn` /
+  `off` to relax). A scanner failure also refuses in `block` mode.
+- `SkillsProperties` is a four-component record (`security` added);
+  `SkillLoader` gains a `(SkillEligibilityChecker, SkillScanPolicy)` constructor.
+
+### Added
+
+- **Skill security scanning.** `io.jaiclaw.skills.security.SkillSecurityScanner`
+  (pure Java, deterministic) finds invisible Unicode (TAG / zero-width / bidi,
+  payloads decoded), hidden markup, injected instructions, role spoofing,
+  beacons, credential exfiltration, pipe-to-shell installs, persistence,
+  encoded blobs, embedded credentials and homoglyphs in `SKILL.md` and sibling
+  files. Three front ends share it: the `SkillLoader` gate, the `skill_scan`
+  agent tool (CODING/FULL; workspace- and `~/.jaiclaw`-confined, symlinks never
+  followed), and a Claude Code skill-pack at `core/jaiclaw-skills/skill-pack/`
+  (JBang `SkillScan.java`). New bundled skill `skill-security-scan`.
+  Config: `jaiclaw.skills.security.{mode,block-at,tool-enabled}`.
+
+### Fixed
+
+- `jaiclaw-maven-plugin` descriptor pinned to `${java.version}`: Boot 4.1.3's
+  jline 3.30.13 ships Java 22 bytecode and `maven-plugin-plugin`'s auto mode
+  stamped `requiredJavaVersion=22`, failing every example's `jaiclaw:analyze`.
+- Pipeline Studio tests type-check under Vitest 5 (`jest-dom/vitest` entry point,
+  `vitest-axe.d.ts`).
+
+### Security
+
+- Spring Security 7.1.3 via Boot 4.1.3: CVE-2026-59273, -59329, -59330, -59331,
+  -59333 (none reachable from JaiClaw code).
+- jinjava 2.8.5 pinned at the root — Embabel's 2.8.3 bundles an unrelocated
+  jsoup 1.15.3 (CVE-2026-75140, CVE-2026-71497). Guava 33.8.0 (CVE-2026-102554),
+  org.json 20260814 (CVE-2026-59171), jline-reader 3.30.15 (CVE-2026-77420).
+- Studio frontend: js-yaml 4.3.2 (GHSA-mh29-5h37-fv8m + two DoS advisories),
+  Vite 8 / Vitest 5; `npm audit` 0.
+- Held: Spring AI 2.0.3 (13 CVE fixes, 2 LOW reachable) pending the Embabel
+  Anthropic-SDK trial — see release notes "Deferred".
+
+### Dependencies
+
+- Spring Boot 4.1.2 → **4.1.3** (Framework 7.0.11, Security 7.1.3), Embabel 1.5.3
+  → **1.5.4**, Groovy 5.0.8 → **5.1.3**, Playwright 1.63.0 → **1.65.1**, Copilot
+  SDK 1.0.23 → **1.0.34**, LINE Bot SDK 9.15.0 → **10.2.0**, jsoup 1.23.2 →
+  **1.24.1**, JJWT single-sourced at **0.13.0**, OkHttp `mockwebserver` **5.5.1**,
+  surefire **3.6.1**, jacoco **0.8.16**, Node **22.23.5**. Spring AI stays at
+  2.0.1; Spring Shell 4.0.4 and Spring Cloud 2025.1.5 are safe follow-ups.
 
 ## [1.3.1] — 2026-10-26
 
