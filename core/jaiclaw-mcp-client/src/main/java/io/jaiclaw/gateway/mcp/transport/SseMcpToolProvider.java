@@ -22,8 +22,10 @@ import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
+import java.util.function.Consumer;
 
 /**
  * MCP tool provider that connects via Server-Sent Events (SSE transport).
@@ -34,8 +36,14 @@ import java.util.concurrent.atomic.AtomicReference;
  * <p>HTTP operations are delegated to an {@link SseHttpTransport} instance,
  * allowing the transport layer to be swapped (e.g. {@code HttpClient} vs
  * {@code WebClient}) without changing the SSE protocol logic.</p>
+ *
+ * <p>When the SSE stream ends or fails after a successful connect, the provider
+ * marks itself lost, fails every in-flight request at once and notifies its
+ * {@link #onConnectionLost connection-loss listener} (the bootstrap reconnects
+ * with a fresh provider). From then on, tool calls return
+ * {@code "MCP server '<name>' is reconnecting"} immediately instead of waiting.</p>
  */
-public class SseMcpToolProvider implements McpToolProvider, DisposableBean {
+public class SseMcpToolProvider implements McpToolProvider, McpConnectionLossAware, DisposableBean {
 
     private static final Logger log = LoggerFactory.getLogger(SseMcpToolProvider.class);
     private static final int REQUEST_TIMEOUT_SECONDS = 30;
@@ -50,6 +58,11 @@ public class SseMcpToolProvider implements McpToolProvider, DisposableBean {
 
     private volatile String postEndpoint;
     private volatile boolean connected;
+    /** Set by {@link #destroy()} — a deliberate close is not a connection loss. */
+    private volatile boolean closed;
+    private final AtomicBoolean connectionLost = new AtomicBoolean();
+    private final AtomicReference<Consumer<String>> lossListener = new AtomicReference<>();
+    private volatile String lossReason;
     private List<McpToolDefinition> cachedTools;
     private Thread sseReaderThread;
 
@@ -97,11 +110,17 @@ public class SseMcpToolProvider implements McpToolProvider, DisposableBean {
                     }
                 }
                 log.debug("[{}] SSE reader: stream ended (readLine returned null)", serverName);
+                if (connected) {
+                    markConnectionLost("SSE stream ended");
+                } else {
+                    error.set(new Exception("SSE stream from " + url + " ended before the endpoint event"));
+                    endpointLatch.countDown();
+                }
             } catch (Exception e) {
                 if (connected) {
-                    log.warn("SSE stream for '{}' closed: {}", serverName, e.getMessage());
+                    markConnectionLost("SSE stream failed: " + e.getMessage());
                 } else {
-                    log.error("[{}] SSE reader: error before connected", serverName, e);
+                    log.debug("[{}] SSE reader: error before connected (reported to caller)", serverName, e);
                     error.set(e);
                     endpointLatch.countDown();
                 }
@@ -127,6 +146,53 @@ public class SseMcpToolProvider implements McpToolProvider, DisposableBean {
         log.debug("[{}] Tools refreshed", serverName);
 
         log.info("SSE MCP server '{}' connected: {} ({} tools)", serverName, url, cachedTools.size());
+    }
+
+    /**
+     * Called by the reader thread when an established stream ends or fails. Fails every
+     * in-flight request immediately (no 30s wait) and notifies the loss listener once.
+     */
+    private void markConnectionLost(String reason) {
+        if (closed || !connectionLost.compareAndSet(false, true)) {
+            return;
+        }
+        lossReason = reason;
+        connected = false;
+        log.warn("SSE connection to MCP server '{}' lost: {}", serverName, reason);
+        Exception failure = new Exception(reconnectingMessage());
+        pendingRequests.forEach((id, future) -> future.completeExceptionally(failure));
+        pendingRequests.clear();
+        Consumer<String> listener = lossListener.getAndSet(null);
+        if (listener != null) {
+            notifyLoss(listener, reason);
+        }
+    }
+
+    private void notifyLoss(Consumer<String> listener, String reason) {
+        try {
+            listener.accept(reason);
+        } catch (RuntimeException e) {
+            log.warn("[{}] connection-loss listener failed: {}", serverName, e.getMessage(), e);
+        }
+    }
+
+    @Override
+    public void onConnectionLost(Consumer<String> listener) {
+        if (listener == null) return;
+        lossListener.set(listener);
+        // Lost before the listener was attached — deliver now (exactly once).
+        if (connectionLost.get() && lossListener.compareAndSet(listener, null)) {
+            notifyLoss(listener, lossReason);
+        }
+    }
+
+    @Override
+    public boolean isConnectionLost() {
+        return connectionLost.get();
+    }
+
+    private String reconnectingMessage() {
+        return "MCP server '" + serverName + "' is reconnecting";
     }
 
     private void handleSseMessage(String data) {
@@ -198,6 +264,9 @@ public class SseMcpToolProvider implements McpToolProvider, DisposableBean {
 
     @Override
     public McpToolResult execute(String toolName, Map<String, Object> args, TenantContext tenant) {
+        if (connectionLost.get()) {
+            return McpToolResult.error(reconnectingMessage());
+        }
         try {
             Map<String, Object> params = Map.of("name", toolName, "arguments", args);
             JsonNode result = sendRequest("tools/call", params);
@@ -217,6 +286,10 @@ public class SseMcpToolProvider implements McpToolProvider, DisposableBean {
             }
             return McpToolResult.success(mapper.writeValueAsString(result));
         } catch (Exception e) {
+            if (connectionLost.get()) {
+                log.debug("[{}] tool {} failed during reconnect: {}", serverName, toolName, e.getMessage());
+                return McpToolResult.error(reconnectingMessage());
+            }
             log.error("SSE MCP tool execution failed: {}/{}", serverName, toolName, e);
             return McpToolResult.error("Tool execution failed: " + e.getMessage());
         }
@@ -225,6 +298,9 @@ public class SseMcpToolProvider implements McpToolProvider, DisposableBean {
     private JsonNode sendRequest(String method, Map<String, Object> params) throws Exception {
         if (postEndpoint == null) {
             throw new IllegalStateException("SSE MCP server not connected: " + serverName);
+        }
+        if (connectionLost.get()) {
+            throw new IllegalStateException(reconnectingMessage());
         }
 
         int id = requestId.getAndIncrement();
@@ -238,6 +314,11 @@ public class SseMcpToolProvider implements McpToolProvider, DisposableBean {
         // Register a future to receive the response from the SSE stream
         CompletableFuture<JsonNode> responseFuture = new CompletableFuture<>();
         pendingRequests.put(id, responseFuture);
+        if (connectionLost.get()) {
+            // Lost between the check above and registering the future — don't wait 30s.
+            pendingRequests.remove(id);
+            throw new IllegalStateException(reconnectingMessage());
+        }
 
         try {
             String json = mapper.writeValueAsString(request);
@@ -252,7 +333,13 @@ public class SseMcpToolProvider implements McpToolProvider, DisposableBean {
             }
 
             // Wait for the response on the SSE stream
-            JsonNode responseNode = responseFuture.get(REQUEST_TIMEOUT_SECONDS, TimeUnit.SECONDS);
+            JsonNode responseNode;
+            try {
+                responseNode = responseFuture.get(REQUEST_TIMEOUT_SECONDS, TimeUnit.SECONDS);
+            } catch (java.util.concurrent.ExecutionException ee) {
+                Throwable cause = ee.getCause();
+                throw cause instanceof Exception ex ? ex : ee;
+            }
 
             if (responseNode.has("error")) {
                 JsonNode errorNode = responseNode.get("error");
@@ -285,6 +372,8 @@ public class SseMcpToolProvider implements McpToolProvider, DisposableBean {
 
     @Override
     public void destroy() {
+        closed = true;
+        lossListener.set(null);
         connected = false;
         if (sseReaderThread != null) {
             sseReaderThread.interrupt();

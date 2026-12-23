@@ -11,7 +11,7 @@ import org.springframework.context.annotation.Bean;
  * is also reachable over {@code /mcp/ascii-render} for external MCP
  * clients (other LLMs, Claude Desktop, downstream services).
  *
- * <p>Gated on {@code io.jaiclaw.gateway.mcp.McpServerRegistry} being on
+ * <p>Gated on {@code io.jaiclaw.gateway.mcp.McpController} (gateway MCP hosting) being on
  * classpath — when {@code jaiclaw-gateway} is not present, neither this
  * class nor the bean it produces affects the application.
  *
@@ -19,7 +19,7 @@ import org.springframework.context.annotation.Bean;
  * {@code jaiclaw.tools.ascii-render.mcp.enabled=false}.
  */
 @AutoConfiguration
-@ConditionalOnClass(name = "io.jaiclaw.gateway.mcp.McpServerRegistry")
+@ConditionalOnClass(name = "io.jaiclaw.gateway.mcp.McpController")
 @ConditionalOnProperty(
         prefix = "jaiclaw.tools.ascii-render.mcp",
         name = "enabled",

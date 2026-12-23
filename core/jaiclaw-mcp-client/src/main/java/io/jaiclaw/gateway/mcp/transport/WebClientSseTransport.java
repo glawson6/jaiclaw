@@ -105,7 +105,8 @@ public class WebClientSseTransport implements SseHttpTransport {
                             }
                         },
                         error -> {
-                            log.error("SSE stream error", error);
+                            log.warn("SSE stream error: {}", error.toString());
+                            log.debug("SSE stream error detail", error);
                             errorRef.set(error);
                             firstData.countDown();
                             try { pos.close(); } catch (IOException ignored) {}

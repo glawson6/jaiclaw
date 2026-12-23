@@ -35,7 +35,8 @@ import java.util.Map;
  * whole framework" semantics.
  */
 @AutoConfiguration
-@AutoConfigureAfter(JaiClawAgentAutoConfiguration.class)
+@AutoConfigureAfter(value = JaiClawAgentAutoConfiguration.class,
+        name = "io.jaiclaw.mcp.client.JaiClawMcpClientAutoConfiguration")
 @ConditionalOnClass(name = "io.jaiclaw.gateway.GatewayService")
 @ConditionalOnBean(AgentRuntime.class)
 @EnableConfigurationProperties({
@@ -333,15 +334,10 @@ public class JaiClawGatewayAutoConfiguration {
         }
     }
 
-    @Bean
-    @ConditionalOnMissingBean
-    public io.jaiclaw.gateway.mcp.McpServerRegistry mcpServerRegistry(
-            ObjectProvider<List<io.jaiclaw.core.mcp.McpToolProvider>> toolProviders,
-            ObjectProvider<List<io.jaiclaw.core.mcp.McpResourceProvider>> resourceProviders) {
-        return new io.jaiclaw.gateway.mcp.McpServerRegistry(
-                toolProviders.getIfAvailable(List::of),
-                resourceProviders.getIfAvailable(List::of));
-    }
+    // McpServerRegistry and McpServerConfigBootstrap moved to jaiclaw-mcp-client
+    // (io.jaiclaw.mcp.client.JaiClawMcpClientAutoConfiguration), which jaiclaw-gateway
+    // depends on and which is ordered before this auto-configuration, so the
+    // @ConditionalOnBean(McpServerRegistry.class) beans below still match.
 
     @Bean
     @ConditionalOnMissingBean
@@ -350,15 +346,6 @@ public class JaiClawGatewayAutoConfiguration {
             io.jaiclaw.gateway.mcp.McpServerRegistry registry,
             io.jaiclaw.gateway.tenant.CompositeTenantResolver tenantResolver) {
         return new io.jaiclaw.gateway.mcp.McpController(registry, tenantResolver);
-    }
-
-    @Bean
-    @ConditionalOnMissingBean
-    @ConditionalOnBean(io.jaiclaw.gateway.mcp.McpServerRegistry.class)
-    public io.jaiclaw.gateway.mcp.McpServerConfigBootstrap mcpServerConfigBootstrap(
-            JaiClawProperties properties,
-            io.jaiclaw.gateway.mcp.McpServerRegistry registry) {
-        return new io.jaiclaw.gateway.mcp.McpServerConfigBootstrap(properties, registry);
     }
 
     @Bean

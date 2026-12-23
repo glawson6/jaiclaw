@@ -36,7 +36,12 @@ public final class McpTransportFactory {
                 }
                 StdioMcpToolProvider provider = new StdioMcpToolProvider(
                         name, entry.description(), entry.command(), entry.args());
-                provider.start();
+                try {
+                    provider.start();
+                } catch (Exception e) {
+                    closeQuietly(provider);
+                    throw e;
+                }
                 yield provider;
             }
             case "sse" -> {
@@ -53,7 +58,13 @@ public final class McpTransportFactory {
                 }
                 SseMcpToolProvider provider = new SseMcpToolProvider(
                         name, entry.description(), entry.url(), transport);
-                provider.connect();
+                try {
+                    provider.connect();
+                } catch (Exception e) {
+                    // Release the reader thread / transport so background retries don't leak them.
+                    closeQuietly(provider);
+                    throw e;
+                }
                 yield provider;
             }
             case "http" -> {
@@ -68,6 +79,14 @@ public final class McpTransportFactory {
             default -> throw new IllegalArgumentException(
                     "MCP server '" + name + "' has unknown transport type: " + type);
         };
+    }
+
+    private static void closeQuietly(org.springframework.beans.factory.DisposableBean provider) {
+        try {
+            provider.destroy();
+        } catch (Exception ex) {
+            log.debug("Error releasing failed MCP provider: {}", ex.getMessage());
+        }
     }
 
     private static boolean isWebClientAvailable() {

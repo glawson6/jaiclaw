@@ -26,6 +26,7 @@
         <module>jaiclaw-memory</module>
         <module>jaiclaw-security</module>
         <module>jaiclaw-security-oidc</module>
+        <module>jaiclaw-mcp-client</module>
         <module>jaiclaw-gateway</module>
     </modules>
 </project>

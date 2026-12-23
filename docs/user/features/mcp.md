@@ -58,7 +58,7 @@ Resources have opaque URIs (e.g. `docs://architecture`) and a MIME type. Use for
 
 ## Gateway wiring
 
-**File:** [`core/jaiclaw-gateway/src/main/java/io/jaiclaw/gateway/mcp/McpServerRegistry.java`](../../../core/jaiclaw-gateway/src/main/java/io/jaiclaw/gateway/mcp/McpServerRegistry.java)
+**File:** [`core/jaiclaw-mcp-client/src/main/java/io/jaiclaw/gateway/mcp/McpServerRegistry.java`](../../../core/jaiclaw-mcp-client/src/main/java/io/jaiclaw/gateway/mcp/McpServerRegistry.java) (in `jaiclaw-mcp-client` since 1.5.0; same package, the gateway depends on it)
 
 - Two `ConcurrentHashMap`s (one for tool providers, one for resource providers), keyed by `getServerName()`
 - Populated at startup via Spring's `List<McpToolProvider>` + `List<McpResourceProvider>` injection
@@ -78,7 +78,7 @@ Every route resolves the current tenant via `TenantResolver` and passes it into 
 
 ## Transports
 
-JaiClaw as an MCP **host** (server) speaks HTTP by default via the gateway controller above. JaiClaw as an MCP **client** (calling remote MCP servers) supports three transports, all under `core/jaiclaw-gateway/src/main/java/io/jaiclaw/gateway/mcp/transport/`:
+JaiClaw as an MCP **host** (server) speaks HTTP by default via the gateway controller above. JaiClaw as an MCP **client** (calling remote MCP servers) supports three transports, all in the `jaiclaw-mcp-client` module under `core/jaiclaw-mcp-client/src/main/java/io/jaiclaw/gateway/mcp/transport/` (package unchanged from when they lived in the gateway):
 
 | Transport | JaiClaw class | Use when |
 |---|---|---|
@@ -87,6 +87,72 @@ JaiClaw as an MCP **host** (server) speaks HTTP by default via the gateway contr
 | stdio | `StdioMcpToolProvider` | The remote server is a local subprocess (Claude Desktop pattern — see [CLAUDE-DESKTOP-MCP.md](../CLAUDE-DESKTOP-MCP.md)) |
 
 All three implement the same `McpToolProvider` SPI, so a JaiClaw gateway can re-host remote MCP servers under its own `/mcp/{name}` routing without adopters knowing the underlying transport. This is the foundation of the **Hierarchical MCP** pattern in [mcp-design-patterns.md § 5](mcp-design-patterns.md#5-hierarchical-mcp).
+
+## Using remote MCP tools from the agent (`jaiclaw-mcp-client`)
+
+Since 1.5.0 the MCP **client** side is its own module, so an app without the gateway can
+point at a remote MCP server and the LLM gets its tools. Add the dependency (the gateway
+already pulls it in):
+
+```xml
+<dependency>
+    <groupId>io.jaiclaw</groupId>
+    <artifactId>jaiclaw-mcp-client</artifactId>
+</dependency>
+```
+
+```yaml
+jaiclaw:
+  mcp-servers:
+    calendar:
+      type: sse                                   # sse | http | stdio
+      url: ${CALENDAR_SERVER_URL:http://localhost:8283}/sse
+      tool-prefix: calendar_                      # optional: LLM sees calendar_create_event
+      tools: [create_event, create_reminder, complete_task]   # optional exact-name allow-list
+      expose-to-agent: true                       # default false; true = the LLM sees these tools
+      profiles: [coding, messaging]               # optional; default jaiclaw.mcp-client.default-tool-profiles
+  mcp-client:
+    enabled: true                                 # false = no outbound connections (registry still created)
+    default-tool-profiles: [coding, messaging]    # FULL always includes them
+    reconnect:                                    # servers down at startup, and dropped SSE streams,
+                                                  # are retried in the background
+      enabled: true
+      initial-delay: 2s
+      max-delay: 1m
+      max-attempts: 0                             # 0 = keep trying
+```
+
+Tools reach the agent only from servers that set `expose-to-agent: true`. A server without it
+is still connected and served through the gateway's MCP routing, but adds nothing to the
+LLM's tool list, so configuring a server never silently grows the prompt.
+
+For an exposed server, each tool from `tools/list` becomes a `RemoteMcpToolCallback` in the `ToolRegistry`
+(section `mcp`, source `mcp`): name = prefix + remote name, description and JSON input schema
+from the server; a call sends `tools/call` with the remote name, and a remote `isError`
+result becomes `ToolResult.Error` with the remote message. A remote tool never replaces an
+existing tool of the same local name (WARN; use `tool-prefix`). A server that is down at
+startup logs a WARN and does not fail startup; its tools are registered when a background
+retry connects.
+
+A dropped SSE stream is re-established. When the stream of a connected `sse` server ends or
+fails (server restart, network drop), the client logs one WARN, fails any in-flight calls at
+once, closes the dead connection and re-runs the same connect + backoff path used at startup
+(`jaiclaw.mcp-client.reconnect.*`; with `max-attempts: N` a drop gets N reconnect attempts).
+While it is down, calls to the server's tools return `ToolResult.Error("MCP server '<name>' is
+reconnecting")` straight away instead of waiting for a timeout. Once the server is back, the
+new connection is registered in the `McpServerRegistry` and the server's tools are registered
+again, replacing the old ones (tools the server no longer lists disappear, new ones appear).
+With `reconnect.enabled: false` a dropped server stays down until restart. `http` servers are
+stateless (each call is its own request) and need no reconnect; `stdio` servers are not restarted
+if their process exits.
+
+Both the flat form above (`jaiclaw.mcp-servers.<name>.*`) and the record-shaped
+`jaiclaw.mcp-servers.servers.<name>.*` are accepted.
+
+Scope limits: these are global, deployment-level tools. Per-agent / per-tenant `mcp-servers`
+references (`AgentConfig.mcpServers`, tenant YAML) are not used to filter them — use the agent
+tool policy allow/deny lists or `profiles`. Tenant runtimes that snapshot tools when created
+only see remote tools that were connected at that time.
 
 ## Multi-tenancy
 

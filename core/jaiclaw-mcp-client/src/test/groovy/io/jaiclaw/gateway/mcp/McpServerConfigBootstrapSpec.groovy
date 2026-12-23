@@ -35,7 +35,7 @@ class McpServerConfigBootstrapSpec extends Specification {
     def "logs warning and continues when MCP server connection fails"() {
         given:
         def args = ["Test server", "http", null, null, "http://localhost:19999", null, Boolean.TRUE] as Object[]
-        def entry = McpServerProperties.McpServerEntry.class.getDeclaredConstructors()[0].newInstance(args)
+        def entry = McpServerProperties.McpServerEntry.of(*args)
         def mcpServers = new McpServerProperties(["test-server": entry])
         def properties = JaiClawProperties.builder().mcpServers(mcpServers).build()
         def registry = new McpServerRegistry()
@@ -54,7 +54,7 @@ class McpServerConfigBootstrapSpec extends Specification {
     def "logs warning for stdio server with missing command"() {
         given:
         def args = ["Bad server", "stdio", null, null, null, null, Boolean.TRUE] as Object[]
-        def entry = McpServerProperties.McpServerEntry.class.getDeclaredConstructors()[0].newInstance(args)
+        def entry = McpServerProperties.McpServerEntry.of(*args)
         def mcpServers = new McpServerProperties(["bad": entry])
         def properties = JaiClawProperties.builder().mcpServers(mcpServers).build()
         def registry = new McpServerRegistry()
