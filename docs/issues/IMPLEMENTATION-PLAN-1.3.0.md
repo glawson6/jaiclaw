@@ -11,7 +11,8 @@ particular `IterationBudget`, `SubAgentLauncher`, `ToolSearch`, ESTOP and
 verification, actuator/tool-profile hardening — none of which is this plan. The
 scope below (A2A, checkpoints + rollback, prompt-cache discipline, code-execution
 sandbox, `/goal` `/loop` `/heartbeat`, session search, credential pools,
-`clarify`, context-file injection) is intact and **unstarted**. 1.4.0
+`clarify`, context-file injection) is intact and **unstarted**. Phase 6
+(runtime hardening quick wins, added 2026-12-23) is also unstarted. 1.4.0
 (2026-11-30) shipped the skill security scanner and a dependency refresh
 instead, so this scope — with the `default-tool-profile` flip to `MINIMAL`
 (built for 1.4.0, held back) and the Part E Logto adapter — is the candidate
@@ -77,7 +78,7 @@ Identical to 1.2.0 §2: Resume-here pointers per phase, `[ ]`/`[x]` tasks,
 Definition of Done gates, Spock specs in the same commit, `@Configuration` +
 `@Bean`, **no AI attribution in commit messages**, module/BOM/starter/imports
 in the same phase, multi-tenancy conformance before closing any phase that
-persists state, decision log in §12.
+persists state, decision log in §13.
 
 ---
 
@@ -211,7 +212,7 @@ target a remote agent by card URL.
 
 ### 6.4 Task list
 
-- [ ] **SDK decision:** check Central for `io.a2a:a2a-java-sdk` 1.0.x; record in §12; scaffold accordingly
+- [ ] **SDK decision:** check Central for `io.a2a:a2a-java-sdk` 1.0.x; record in §13; scaffold accordingly
 - [ ] Module skeleton + starter + autoconfig + properties
 - [ ] Agent Card: build from `AgentIdentity` + skills + capabilities (`streaming: true`, `pushNotifications: false`); tenant-aware when `TenantContext` present; serve at `/.well-known/agent.json` and `/{basePath}/agents/{agentId}/card`
 - [ ] JSON-RPC controller: `tasks/send`, `tasks/sendSubscribe` (SSE), `tasks/get`, `tasks/cancel`; error codes per spec
@@ -264,7 +265,7 @@ surface; garbage-collect by count/age.
 
 | Path | Action | Role |
 |---|---|---|
-| module wiring (pom/BOM/starter — fold into `jaiclaw-starter-shell`? decide §12) | | |
+| module wiring (pom/BOM/starter — fold into `jaiclaw-starter-shell`? decide §13) | | |
 | `extensions/jaiclaw-checkpoints/pom.xml` | create | `org.eclipse.jgit` |
 | `.../checkpoints/{CheckpointStore,JGitCheckpointStore,Checkpoint,CheckpointProperties,CheckpointsAutoConfiguration}.java` | create | store per (tenant, workspace) as a branch in one shared repo |
 | `.../checkpoints/hook/CheckpointBeforeToolHook.java` | create | `ToolCallStartedEvent` listener; destructive-tool predicate (names + shell regex list) |
@@ -517,7 +518,138 @@ pools/fallbacks are configured).
 
 ---
 
-## 11. Phase 6 — Release
+## 11. Phase 6 — Runtime hardening quick wins
+
+**Resume here →** first task: 6A tool-result spillover. | last touched: —
+
+**Estimate:** 2–3 weeks (independent sub-tracks; can interleave with Phases 1–5).
+
+*Added 2026-12-23 from a re-read of OpenClaw `faef46e142f` and Hermes
+`ead7e91dab` (both 2026-09-09). Phases 1–5 covered by the gap analysis.
+These tracks are not. Each one plugs into a seam that already exists, so
+none adds a module.*
+
+### 11.1 Scope
+
+| Track | Deliverable | Source | Est. |
+|---|---|---|---|
+| 6A Tool-result spillover | A tool result over a per-tool character threshold is written to `$JAICLAW_HOME/cache/spillover/{tenant}/{id}.txt` and replaced by a head/tail preview plus the path and a `file_read` hint, instead of being truncated. Replaces ad-hoc truncation in `WebFetchTool` / `WhitelistedCommandTool` | Hermes `tools/tool_result_storage.py`, `tool_output_limits.py` | 3 d |
+| 6B Verify-on-stop | A passive `VerificationLedger` records evidence per run: test, build or check commands run after the last file mutation. A new `VerifyOnStopGuard` in `LoopGuard` catches a final answer given right after an edit with no fresh evidence. It sends one bounded corrective turn and keeps the candidate answer as the fallback. | Hermes `agent/verification_stop.py`, `verification_evidence.py`, `turn_stop_gates.py` | 3 d |
+| 6C Delegation hardening | (i) `delegate_task` accepts an optional `outputSchema`. The parent validates the child's answer against it and allows exactly one retry that carries the errors. (ii) A `FileStateRegistry` tracks file reads across agents and refuses a sub-agent's write when another agent changed the file after that sub-agent last read it. (iii) `/review` runs a background reviewer sub-agent over recent output and returns the result as an async completion. | Hermes `tools/delegation_output_schema.py`, `tools/file_state.py`, `agent/review_engine.py` | 4 d |
+| 6D Standing approvals | A durable `ApprovalGrantStore` holds scoped grants: tool name, argument pattern, session, cron job or principal. Each grant has an expiry and can be revoked. `ToolApprovalHandler` checks grants before prompting. A cron job approved once runs unattended until its grant expires. Floors still win: a `DENY` floor can't be granted away, and `PROMPT_ALWAYS` is grantable only per call. | OpenClaw `packages/gateway-protocol/src/schema/approvals.ts`, `src/infra/plugin-approvals.ts` (#131602, #129526) | 4 d |
+| 6E Smart approval + command content scan | An optional `ApprovalReviewer` SPI. An auxiliary `ChatModel` sees the command (comments stripped, wrapped in delimiters) plus a bounded slice of the conversation, and answers `allow` (one run), `deny` (with a reason) or `ask` (route to the human). A deterministic pre-exec scan for homoglyph URLs and pipe-to-interpreter patterns runs first, reusing the `SkillSecurityScanner` signature tables. | OpenClaw `src/agents/bash-tools.exec-*.ts`, `docs/tools/permission-modes.md`. Hermes `tools/approval_smart.py`, `tirith_security.py` | 4 d |
+| 6F Cron resilience | Auto-disable a recurring job after N consecutive failures and fire a hook event. Recover interrupted one-shot jobs on restart. Add a per-job `skipMissedOnStartup` option. Apply `SsrfGuard` to webhook delivery targets. | OpenClaw `src/cron/service/{auto-disable,run-recovery,startup-run-repair}.ts` | 2 d |
+| 6G Outbound lifecycle webhooks | Config-driven, notify-only HTTP POSTs on selected `HookEvent`s, HMAC-signed with a per-target secret. Fire-and-forget through a bounded queue that drops on overflow, so a slow target never blocks the agent. Targets pass `SsrfGuard`. | Hermes `agent/outbound_webhooks.py` | 2 d |
+| 6H Deliverable mode | The gateway detects absolute file paths in the final reply that sit inside the workspace and are allowed by a media policy, removes them from the text, and sends the files as native channel attachments via `AttachmentPayload`. Paths outside the workspace are left as text, never sent. | Hermes `website/docs/.../deliverable-mode.md`, `gateway/media_policy.py` | 2 d |
+| 6I Decision audit + execution lineage | Structured audit records for tool approval decisions (granted, denied, floor or grant), model-routing choices and outbound deliveries. Sub-agent runs carry `parentRunId` / `rootRunId` so `TrajectoryRecorder` can rebuild the tree. | OpenClaw #130358, #129093, #123709, #119815 | 2 d |
+
+### 11.2 Definition of Done
+
+- Every track is flag-gated and neutral by default, except 6A, whose default threshold must be at least today's effective truncation length, so no existing adopter sees shorter output.
+- 6A: spillover files are tenant-scoped in multi mode, removed by age/size GC, and readable only through `file_read` within the workspace boundary policy.
+- 6B: the guard never loops. At most one corrective turn per run, and a budget-exhausted run skips it.
+- 6C: a schema-invalid child answer after the retry returns `ToolResult.Error` carrying the validation errors, never the raw invalid payload as if it were valid.
+- 6D: grants are tenant-scoped, listed and revoked over REST + MCP + shell, and every grant use is audited (6I). A `DENY` floor is unaffected by any grant (spec-asserted).
+- 6E: reviewer failure or timeout resolves to `ask`, never to `allow`.
+- 6F/6G: webhook and cron delivery targets pass `SsrfGuard`; signing secrets never appear in logs.
+- Phase 4's `PromptStabilityE2ESpec` stays green. None of these tracks mutates the stable prompt prefix.
+- Multi-tenancy conformance (§2) checked for 6A, 6C(ii), 6D and 6I, which all persist state.
+
+### 11.3 Files to create / modify (per track)
+
+- 6A: `core/jaiclaw-core/.../tool/{ToolOutputLimits,SpilloverStore}.java` (SPI + file impl); applied at the single point in `core/jaiclaw-agent/.../loop/ExplicitToolLoop.java` where a `ToolResult` becomes a tool-result message; `ToolsProperties.output.{maxChars, perTool, spilloverTtl}`. Remove the per-tool truncation in `WebFetchTool` / `WhitelistedCommandTool` once covered.
+- 6B: `core/jaiclaw-agent/.../loop/{VerifyOnStopGuard,VerificationLedger}.java`; wire into `LoopGuard` beside `RepetitionGuard` / `EmptyResponseGuard`; `ToolLoopConfig.verifyOnStop.{enabled, evidencePatterns[]}`.
+- 6C: `core/jaiclaw-agent/.../delegation/tool/DelegateTaskTool.java` (+ `outputSchema` param), `.../delegation/{DelegationOutputValidator,FileStateRegistry}.java`; file tools consult the registry; `apps/jaiclaw-shell-commands/.../ReviewCommand.java` over `SubAgentLauncher`.
+- 6D: `core/jaiclaw-core/.../agent/{ApprovalGrant,ApprovalGrantStore}.java` (SPI + in-memory + JSON-file impls); `ToolApprovalHandler` / `ApprovalPolicy` grant lookup; REST/MCP/shell surface in `jaiclaw-gateway` + `jaiclaw-shell-commands`.
+- 6E: `core/jaiclaw-core/.../agent/ApprovalReviewer.java` (SPI); `core/jaiclaw-tools/.../exec/{LlmApprovalReviewer,CommandContentScanner}.java`; hooked in front of `CommandPolicy`.
+- 6F: `extensions/jaiclaw-cron/.../{CronService,CronJobExecutor}.java`, new `CronFailurePolicy`, `CronStartupRepair`.
+- 6G: `core/jaiclaw-plugin-sdk/.../webhook/{OutboundWebhookDispatcher,OutboundWebhookProperties}.java` registered as a `HookRunner` listener.
+- 6H: `core/jaiclaw-gateway/.../delivery/{DeliverableExtractor,MediaPolicy}.java`; uses `core/jaiclaw-channel-api/.../AttachmentPayload.java`.
+- 6I: `extensions/jaiclaw-audit/.../{DecisionAuditEvent,ExecutionLineage}.java`; `SubAgentLauncher` propagates lineage ids.
+
+### 11.4 Task list
+
+**6A Spillover**
+- [ ] `ToolOutputLimits` + `SpilloverStore` SPI and file impl (tenant path, GC)
+- [ ] Apply in `ExplicitToolLoop`; preview format (head + tail + path + byte count)
+- [ ] Retire per-tool truncation; Spock: threshold, preview, tenant path, GC, `file_read` round-trip
+
+**6B Verify-on-stop**
+- [ ] `VerificationLedger` fed from tool hook events (mutation vs evidence classification)
+- [ ] `VerifyOnStopGuard` in `LoopGuard`; one-shot nudge; fallback to candidate answer
+- [ ] Spock: edit→stop nudges once; edit→test→stop doesn't nudge; budget exhaustion skips it
+
+**6C Delegation hardening**
+- [ ] `outputSchema` param + `DelegationOutputValidator` (JSON Schema) + single retry
+- [ ] `FileStateRegistry` (read version per agent; refuse stale write with a clear tool error)
+- [ ] `/review` command
+- [ ] Spock: valid / invalid-then-fixed / invalid-twice; stale-write refusal across two sub-agents
+
+**6D Standing approvals**
+- [ ] `ApprovalGrant` record + store SPI + two impls; tenant scoping
+- [ ] Grant lookup ahead of prompting; floor precedence
+- [ ] REST/MCP/shell list + revoke; audit each use
+- [ ] Spock: grant matches / expires / revoked; `DENY` floor wins; cron-scoped grant
+
+**6E Smart approval**
+- [ ] `CommandContentScanner` (deterministic, reuse scanner tables)
+- [ ] `ApprovalReviewer` SPI + `LlmApprovalReviewer` (delimiters, comment strip, bounded context)
+- [ ] Spock: scan hits; reviewer allow/deny/ask; timeout → ask; injection in a command comment ignored
+
+**6F Cron resilience**
+- [ ] Failure counter + auto-disable + hook event; startup repair; `skipMissedOnStartup`; SSRF on delivery
+- [ ] Spock for each
+
+**6G Outbound webhooks**
+- [ ] Properties (targets, events[], secret ref), dispatcher, bounded queue, HMAC header
+- [ ] Spock: signature; overflow drops without blocking; SSRF reject
+
+**6H Deliverable mode**
+- [ ] Path extraction + workspace containment + media policy; attachment delivery
+- [ ] Spock: in-workspace path sent and stripped; out-of-workspace path left as text
+
+**6I Decision audit**
+- [ ] Decision events from approval, routing and delivery; lineage ids through `SubAgentLauncher`
+- [ ] Spock: tree rebuilt from `TrajectoryRecorder` for a two-level delegation
+
+**Phase close**
+- [ ] Docs: `docs/user/BUDGETS-AND-GUARDS.md` (6A, 6B), `docs/user/APPROVALS.md` (6D, 6E), cron + webhook + deliverable sections in `OPERATIONS.md`
+- [ ] `CLAUDE.md` design-decisions notes
+
+### 11.5 Verification
+
+Per-track specs; `./mvnw test -pl :jaiclaw-agent,:jaiclaw-tools,:jaiclaw-cron,:jaiclaw-audit,:jaiclaw-gateway -am -o`.
+Manual checks in the shell:
+- `web_fetch` a large page and confirm the spillover preview
+- have the agent edit a file and try to stop without testing
+- grant `shell_exec` for a cron job, then revoke it
+
+### 11.6 Risk & rollback
+
+6A changes what the model sees for large outputs, so the default threshold
+must be at least today's truncation length (see DoD). 6E puts a model in the
+approval path: it can only narrow (`deny`, `ask`) or approve one call, and
+it is off by default. 6D grants are the main privilege-escalation risk, and
+floor precedence plus tenant scoping are both spec-asserted. Everything else
+is additive and flag-gated.
+
+### 11.7 Larger candidates — not yet scheduled
+
+These came from the same re-read. They need a design pass before they get a
+phase.
+
+| Candidate | Why | Source |
+|---|---|---|
+| Hidden credentials + secret egress proxy | The model sees only a placeholder, and a gateway-owned proxy swaps in the real value for allowed hosts only. A real exfiltration defence; builds on `SecretsProvider`. | OpenClaw `docs/gateway/secrets.md` (#129670, #123216) |
+| Mid-run message handling (steer / followup / collect / interrupt) | Chat channels deliver messages while a run is in flight. Today there is no defined behaviour. | OpenClaw `docs/concepts/queue.md`, `src/auto-reply/` |
+| Container sandbox for all exec tools | Phase 3 sandboxes only `execute_code`. OpenClaw sandboxes `exec` itself (no network, read-only root). The `sandbox` host value in `ToolsProperties.ExecToolProperties` is read nowhere. | OpenClaw `src/agents/sandbox/`, `docs/gateway/sandboxing.md` |
+| Per-requester OAuth for MCP servers | Each sender in a shared channel uses their own MCP account. Reuses the `jaiclaw-identity` PKCE ceremony. | OpenClaw #122166 |
+| Memory provenance + `forget` + admission policy | Each memory records its source session; exclusions and forget-by-session/participant. Strengthens the GDPR story. | OpenClaw `extensions/memory-core/src/memory-forget.ts` (#130151) |
+| Sender-identity grading at channel ingress | Grades whether each channel's sender ID is stable or changeable, and warns on spoofable allow-list entries. | OpenClaw `src/auto-reply/reply/channel-run-admission.ts` (#123782) |
+
+---
+
+## 12. Phase 7 — Release
 
 **Estimate:** 3 days.
 
@@ -531,7 +663,7 @@ pools/fallbacks are configured).
 
 ---
 
-## 12. Decision log
+## 13. Decision log
 
 | Date | Decision | Why |
 |---|---|---|
@@ -544,5 +676,6 @@ pools/fallbacks are configured).
 | 2026-09-10 | Skill extraction, if built, reads the **audit transcript corpus**, not live sessions | A single live session cannot answer "is this durable?" — durability is a claim about recurrence. A corpus can. It also removes the prompt-cache risk by construction and makes extraction evaluable: same corpus in, diff the proposals out. See DESIGN-1.3.0-SKILL-EXTRACTION.md. |
 | 2026-09-10 | `jaiclaw-audit` is a **strict** dependency of skill extraction | The 1.2.0 reviewer degrades to `SessionManager` when audit is absent; a batch extractor has no fallback — there is nothing to batch over. Compile-time non-optional, a `TranscriptStore` bean required at runtime, and archiving must have run long enough to build a corpus. Must fail loudly, not silently extract nothing. |
 | 2026-09-10 | An **outcome signal** precedes any extraction work | Batch extraction improves how proposals are generated; it does nothing about our inability to tell whether an applied skill helped. Building it first yields a better-engineered guess. |
+| 2026-12-23 | Runtime hardening quick wins (Phase 6) folded in from an OpenClaw + Hermes re-read; larger OpenClaw items parked in §11.7 | Every Phase 6 track reuses an existing seam (`LoopGuard`, `ExplicitToolLoop`, `DelegateTaskTool`, `ToolApprovalHandler`, `CronService`, `HookRunner`, `AttachmentPayload`), so the phase adds no module. The §11.7 items each need their own design before they can be estimated. |
 | — | *(open)* `a2a-java` SDK vs hand-rolled JSON-RPC (Phase 1) | |
 | — | *(open)* checkpoints starter placement (Phase 2) | |
