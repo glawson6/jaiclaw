@@ -442,7 +442,9 @@ class TelegramAdapterSpec extends Specification {
 
     def "accountId returns raw bot token when maskBotToken is false"() {
         given:
-        def cfg = new TelegramConfig("my-bot-token:abc123", "", true)
+        def cfg = new TelegramConfig(
+                "my-bot-token:abc123", "", true,
+                30, Set.of(), false, "", false)
 
         expect:
         cfg.accountId() == "my-bot-token:abc123"
@@ -458,6 +460,16 @@ class TelegramAdapterSpec extends Specification {
         cfg.accountId().startsWith("tg_")
         cfg.accountId().length() == 15 // "tg_" + 12 hex chars
         cfg.accountId() != "my-bot-token:abc123"
+    }
+
+    def "accountId is masked by default"() {
+        given:
+        def cfg = new TelegramConfig("my-bot-token:abc123", "", true)
+        def built = TelegramConfig.builder().botToken("my-bot-token:abc123").build()
+
+        expect:
+        cfg.accountId().startsWith("tg_")
+        built.accountId() == cfg.accountId()
     }
 
     def "accountId is deterministic for same bot token"() {

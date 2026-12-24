@@ -1,5 +1,7 @@
 package io.jaiclaw.config;
 
+import org.springframework.boot.context.properties.bind.DefaultValue;
+
 import java.util.Arrays;
 import java.util.Set;
 import java.util.stream.Collectors;
@@ -81,13 +83,15 @@ public record ChannelsProperties(
             int pollingTimeoutSeconds,
             boolean verifyWebhook,
             String webhookSecretToken,
-            boolean maskBotToken,
+            // On by default: the account id goes into every session key, and session keys
+            // are logged at INFO. Unmasked, that writes the bot token into the logs.
+            @DefaultValue("true") boolean maskBotToken,
             int rateLimit,
             String httpClient,
             String pollingStrategy
     ) {
         public static final TelegramProperties DEFAULT = new TelegramProperties(
-                false, null, null, null, 30, false, null, false, 10, "jdk", "native"
+                false, null, null, null, 30, false, null, true, 10, "jdk", "native"
         );
 
         public Set<String> allowedUserIds() {
@@ -108,7 +112,7 @@ public record ChannelsProperties(
             private int pollingTimeoutSeconds;
             private boolean verifyWebhook;
             private String webhookSecretToken;
-            private boolean maskBotToken;
+            private boolean maskBotToken = true;
             private int rateLimit = 10;
             private String httpClient = "jdk";
             private String pollingStrategy = "native";

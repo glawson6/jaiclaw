@@ -47,7 +47,7 @@ public record TelegramConfig(
     }
 
     public TelegramConfig(String botToken, String webhookUrl, boolean enabled) {
-        this(botToken, webhookUrl, enabled, 30, Set.of(), false, "", false,
+        this(botToken, webhookUrl, enabled, 30, Set.of(), false, "", true,
                 TelegramPollingStrategyType.NATIVE);
     }
 
@@ -88,8 +88,9 @@ public record TelegramConfig(
 
     /**
      * Returns a masked account ID for use in session keys when {@code maskBotToken} is enabled.
-     * Uses the first 12 hex chars of the SHA-256 hash of the bot token.
-     * When masking is disabled, returns the raw bot token (backward-compatible).
+     * Uses the first 12 hex chars of the SHA-256 hash of the bot token. Masking is on by
+     * default; with it disabled this returns the raw bot token, which then appears in every
+     * logged session key.
      */
     public String accountId() {
         if (!maskBotToken || botToken.isBlank()) {
@@ -117,7 +118,7 @@ public record TelegramConfig(
         private Set<String> allowedUserIds;
         private boolean verifyWebhook;
         private String webhookSecretToken;
-        private boolean maskBotToken;
+        private boolean maskBotToken = true;
         private TelegramPollingStrategyType pollingStrategyType;
 
         public Builder botToken(String botToken) { this.botToken = botToken; return this; }
