@@ -109,4 +109,16 @@ class ChatCommandsSpec extends Specification {
         result.startsWith("New session started:")
         commands.getCurrentSessionKey() != "default"
     }
+
+    def "chat with no message returns usage and never calls the agent"() {
+        when:
+        def result = commands.chat(message)
+
+        then:
+        result == ChatCommands.EMPTY_MESSAGE_USAGE
+        0 * agentRuntime.run(*_)
+
+        where:
+        message << [null, "", "   "]
+    }
 }

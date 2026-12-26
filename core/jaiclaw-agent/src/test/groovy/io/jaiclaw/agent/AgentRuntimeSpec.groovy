@@ -13,7 +13,12 @@ import io.jaiclaw.core.tool.CompositeToolProfile
 import io.jaiclaw.core.tool.ToolProfile
 import io.jaiclaw.tools.ToolRegistry
 import io.jaiclaw.tools.bridge.embabel.AgentOrchestrationPort
+import io.jaiclaw.core.model.MediaAttachment
 import org.springframework.ai.chat.client.ChatClient
+import org.springframework.ai.chat.model.ChatModel
+import org.springframework.ai.chat.model.ChatResponse
+import org.springframework.ai.chat.model.Generation
+import org.springframework.ai.chat.prompt.Prompt
 import spock.lang.Specification
 
 class AgentRuntimeSpec extends Specification {
@@ -230,5 +235,125 @@ class AgentRuntimeSpec extends Specification {
 
         then:
         runtime != null
+    }
+
+    // --- empty user input (docs/issues/empty-user-message-poisons-session.md) ---
+
+    private AgentRuntime runtimeOver(ChatModel model) {
+        AgentRuntime.builder()
+                .sessionManager(sessionManager)
+                .chatClientBuilder(ChatClient.builder(model))
+                .toolRegistry(toolRegistry)
+                .skills(skills)
+                .build()
+    }
+
+    private static ChatResponse reply(String text) {
+        new ChatResponse([new Generation(new org.springframework.ai.chat.messages.AssistantMessage(text))])
+    }
+
+    private AgentRuntimeContext ctx(boolean stateless = false) {
+        def session = sessionManager.get("test-session").get()
+        AgentRuntimeContext.builder()
+                .agentId("default").sessionKey("test-session").session(session)
+                .identity(AgentIdentity.DEFAULT)
+                .stateless(stateless)
+                .build()
+    }
+
+    def "empty input with no media is answered without calling the model or touching the session (stateless=#stateless)"() {
+        given:
+        ChatModel model = Mock() {
+            getOptions() >> org.springframework.ai.chat.prompt.ChatOptions.builder().build()
+        }
+        def runtime = runtimeOver(model)
+
+        when:
+        def answer = runtime.run(input, ctx(stateless)).join()
+
+        then:
+        answer.content() == AgentRuntime.EMPTY_INPUT_REPLY
+        0 * model.call(_)
+        sessionManager.get("test-session").get().messages().isEmpty()
+
+        where:
+        input | stateless
+        null  | false
+        ""    | false
+        "   " | false
+        null  | true
+        "  "  | true
+    }
+
+    def "streaming empty input is answered without calling the model or touching the session"() {
+        given:
+        ChatModel model = Mock() {
+            getOptions() >> org.springframework.ai.chat.prompt.ChatOptions.builder().build()
+        }
+        def runtime = runtimeOver(model)
+
+        when:
+        def chunks = runtime.runStreaming(input, ctx()).collectList().block()
+
+        then:
+        chunks == [AgentRuntime.EMPTY_INPUT_REPLY]
+        0 * model.stream(_)
+        sessionManager.get("test-session").get().messages().isEmpty()
+
+        where:
+        input << [null, " "]
+    }
+
+    def "a session already holding an empty user message keeps working"() {
+        given: "a session poisoned before the fix"
+        sessionManager.appendMessage("test-session",
+                new UserMessage("bad-1", java.time.Instant.now(), null, "user", [:]))
+        sessionManager.appendMessage("test-session",
+                new UserMessage("bad-2", java.time.Instant.now(), "  ", "user", [:]))
+        ChatModel model = Mock() {
+            getOptions() >> org.springframework.ai.chat.prompt.ChatOptions.builder().build()
+        }
+        def runtime = runtimeOver(model)
+        Prompt sent = null
+
+        when:
+        def answer = runtime.run("hello", ctx()).join()
+
+        then:
+        1 * model.call(_ as Prompt) >> { Prompt p -> sent = p; reply("hi there") }
+        answer.content() == "hi there"
+        sent.instructions.every { it.text != null && !it.text.isBlank() }
+        sent.instructions.last().text == "hello"
+    }
+
+    def "blank text with media still reaches the model"() {
+        given:
+        ChatModel model = Mock() {
+            getOptions() >> org.springframework.ai.chat.prompt.ChatOptions.builder().build()
+        }
+        def runtime = runtimeOver(model)
+        def image = new MediaAttachment("image/png", new byte[]{1, 2, 3}, "photo.png")
+        Prompt sent = null
+
+        when:
+        def answer = runtime.run(input, [image], ctx()).join()
+
+        then:
+        1 * model.call(_ as Prompt) >> { Prompt p -> sent = p; reply("nice photo") }
+        answer.content() == "nice photo"
+        (sent.instructions.last() as org.springframework.ai.chat.messages.UserMessage).media.size() == 1
+
+        where:
+        input << [null, ""]
+    }
+
+    def "isReplayable skips blank user and system messages but keeps ones with media"() {
+        expect:
+        !AgentRuntime.isReplayable(new UserMessage("1", "  ", "user"))
+        !AgentRuntime.isReplayable(new UserMessage("2", null, "user"))
+        AgentRuntime.isReplayable(new UserMessage("3", "hi", "user"))
+        AgentRuntime.isReplayable(new UserMessage("4", java.time.Instant.now(), "", "user", [:],
+                [new MediaAttachment("image/png", new byte[]{1}, null)]))
+        !AgentRuntime.isReplayable(new io.jaiclaw.core.model.SystemMessage("5", null))
     }
 }

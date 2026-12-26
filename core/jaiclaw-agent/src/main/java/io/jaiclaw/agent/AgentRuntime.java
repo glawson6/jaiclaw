@@ -65,6 +65,13 @@ public class AgentRuntime {
     public static final String AGENT_RUNTIME_CONTEXT_KEY = "jaiclaw.agent.runtimeContext";
 
     /**
+     * Reply returned, without calling the model or touching the session, when a
+     * run receives no text and no media.
+     */
+    public static final String EMPTY_INPUT_REPLY =
+            "I didn't receive any text. Send a message, or add a caption to the file.";
+
+    /**
      * Per-session record of deferred tools surfaced by {@code tool_search}.
      * Null when Tool Search is disabled, which is the default.
      */
@@ -274,10 +281,17 @@ public class AgentRuntime {
                 userInput != null ? userInput.length() : -1,
                 media != null ? media.size() : 0);
         final List<MediaAttachment> safeMedia = media == null ? List.of() : List.copyOf(media);
+        // An empty turn is never stored: once a blank user message is in the
+        // session, every later turn replays it and fails.
+        if (isEmptyInput(userInput, safeMedia)) {
+            log.debug("Empty input with no media for session={} — not calling the model", context.sessionKey());
+            return CompletableFuture.completedFuture(emptyInputReply());
+        }
+        final String safeInput = userInput == null ? "" : userInput;
         var future = CompletableFuture.supplyAsync(TenantContextPropagator.wrap(() -> {
             log.info("AgentRuntime virtual thread started for session={}", context.sessionKey());
             try {
-                return executeSync(userInput, safeMedia, context);
+                return executeSync(safeInput, safeMedia, context);
             } catch (Exception e) {
                 log.error("Agent execution failed for session {}", context.sessionKey(), e);
                 return new AssistantMessage(
@@ -312,6 +326,14 @@ public class AgentRuntime {
     public Flux<String> runStreaming(String userInput,
                                      List<MediaAttachment> media,
                                      AgentRuntimeContext context) {
+        if (isEmptyInput(userInput, media == null ? List.of() : media)) {
+            log.debug("Empty input with no media for session={} — not calling the model", context.sessionKey());
+            return Flux.just(EMPTY_INPUT_REPLY);
+        }
+        if (userInput == null) {
+            userInput = "";
+        }
+
         // Check delegate first for per-tenant config
         if (context.tenantConfig() != null && delegateRegistry != null) {
             Optional<AgentLoopDelegate> delegate = delegateRegistry.resolve(context.tenantConfig());
@@ -364,6 +386,7 @@ public class AgentRuntime {
         var session = sessionManager.get(context.sessionKey()).orElse(context.session());
         var historyMessages = session.messages().stream()
                 .filter(m -> !(m instanceof UserMessage um && um.id().equals(userMessage.id())))
+                .filter(AgentRuntime::isReplayable)
                 .map(this::toSpringAiMessage)
                 .toList();
 
@@ -454,6 +477,7 @@ public class AgentRuntime {
 
         // 4. Build history from (possibly compacted) session BEFORE appending current message
         var historyMessages = session.messages().stream()
+                .filter(AgentRuntime::isReplayable)
                 .map(this::toSpringAiMessage)
                 .toList();
 
@@ -799,21 +823,44 @@ public class AgentRuntime {
         };
     }
 
+    private static boolean isEmptyInput(String userInput, List<MediaAttachment> media) {
+        return (userInput == null || userInput.isBlank()) && media.isEmpty();
+    }
+
+    private static AssistantMessage emptyInputReply() {
+        return new AssistantMessage(UUID.randomUUID().toString(), EMPTY_INPUT_REPLY, "default");
+    }
+
+    /**
+     * Whether a stored message can be sent back to the model. Blank user or
+     * system messages with no media are skipped, so a session that stored one
+     * before {@link #run} rejected empty input keeps working without a reset.
+     */
+    static boolean isReplayable(io.jaiclaw.core.model.Message msg) {
+        return switch (msg) {
+            case io.jaiclaw.core.model.UserMessage u ->
+                    (u.content() != null && !u.content().isBlank()) || !u.media().isEmpty();
+            case io.jaiclaw.core.model.SystemMessage s -> s.content() != null && !s.content().isBlank();
+            default -> true;
+        };
+    }
+
     private org.springframework.ai.chat.messages.Message toSpringAiMessage(io.jaiclaw.core.model.Message msg) {
         return switch (msg) {
             case io.jaiclaw.core.model.UserMessage u -> {
+                String text = u.content() == null ? "" : u.content();
                 if (u.media().isEmpty()) {
-                    yield new org.springframework.ai.chat.messages.UserMessage(u.content());
+                    yield new org.springframework.ai.chat.messages.UserMessage(text);
                 }
                 yield org.springframework.ai.chat.messages.UserMessage.builder()
-                        .text(u.content())
+                        .text(text)
                         .media(u.media().stream().map(this::toSpringAiMedia).toList())
                         .build();
             }
             case io.jaiclaw.core.model.AssistantMessage a ->
                     new org.springframework.ai.chat.messages.AssistantMessage(a.content());
             case io.jaiclaw.core.model.SystemMessage s ->
-                    new org.springframework.ai.chat.messages.SystemMessage(s.content());
+                    new org.springframework.ai.chat.messages.SystemMessage(s.content() == null ? "" : s.content());
             case io.jaiclaw.core.model.ToolResultMessage t ->
                     new org.springframework.ai.chat.messages.UserMessage("[Tool: " + t.toolName() + "] " + t.content());
         };

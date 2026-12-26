@@ -23,6 +23,7 @@ public class ChatCommands {
     private static final DateTimeFormatter TIME_FMT =
             DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss").withZone(ZoneId.systemDefault());
     private static final int MESSAGE_TRUNCATE_LENGTH = 120;
+    static final String EMPTY_MESSAGE_USAGE = "Nothing to send. Usage: chat --message \"your message\"";
 
     private final ObjectProvider<AgentRuntime> agentRuntimeProvider;
     private final SessionManager sessionManager;
@@ -37,7 +38,10 @@ public class ChatCommands {
     }
 
     @Command(name = "chat", description = "Send a message to the agent")
-    public String chat(@Option(longName = "message", description = "Your message") String message) {
+    public String chat(@Option(longName = "message", description = "Your message", required = true) String message) {
+        if (message == null || message.isBlank()) {
+            return EMPTY_MESSAGE_USAGE;
+        }
         AgentRuntime agentRuntime = agentRuntimeProvider.getIfAvailable();
         if (agentRuntime == null) {
             return "No LLM configured. Set ANTHROPIC_API_KEY, OPENAI_API_KEY, GEMINI_API_KEY, configure AWS Bedrock, or enable Ollama.";

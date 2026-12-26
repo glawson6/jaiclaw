@@ -17,6 +17,22 @@ additive — see the release notes); Spring AI 2.0.3 once the Embabel e2e trial
 passes; Part E Logto adapter; per-tool OAuth scopes; the A2A / checkpoint scope
 in `docs/issues/IMPLEMENTATION-PLAN-1.3.0.md`.
 
+### Fixed
+
+- **An empty user message no longer breaks the session.** `AgentRuntime.run()` and
+  `runStreaming()` used to store a null or blank message in the session before calling
+  the model. The model call failed, and every later turn then failed while replaying
+  that message, until `new-session`. Persistent session stores kept the broken session
+  across restarts. Now:
+  - Input with no text and no media gets the reply `AgentRuntime.EMPTY_INPUT_REPLY`,
+    without calling the model or touching the session. This covers a channel
+    attachment with no caption when `jaiclaw.gateway.auto-vision` is off.
+  - Blank text with media still reaches the model.
+  - History replay skips stored blank user and system messages, so sessions broken
+    by 1.4.0 recover without a reset.
+  - The shell's `chat` command requires `--message` and answers a blank one with
+    usage, instead of sending null to the agent.
+
 ## [1.4.0] — 2026-11-30
 
 The *skill-security* release. Full notes:
