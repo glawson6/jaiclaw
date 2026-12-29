@@ -782,7 +782,9 @@ SecurityHandshakeMcpProvider → McpToolProvider (server-side)
 | Class | Type | Description |
 |---|---|---|
 | `MessagingMcpToolProvider` | McpToolProvider | 8 MCP tools for channel messaging and agent-routed chat |
-| `MessagingMcpProperties` | Record | Configuration: enabled, allowedChannels whitelist, maxRecipientsPerBroadcast |
+| `MessagingMcpProperties` | Record | Configuration: enabled, channel/recipient allow-lists (global + per tenant), roles, agent tool-profile cap, stdio principal |
+| `MessagingAccessPolicy` | Class | Role gates, tenant channel scope, session ownership |
+| `MessagingCallerResolver` | SPI | Who is calling; default `SpringSecurityMessagingCallerResolver` (refuses anonymous), `StaticMessagingCallerResolver` for stdio |
 | `JaiClawMessagingAutoConfiguration` | Auto-config | Conditional on `jaiclaw.messaging.enabled=true` |
 | `MessagingServerApplication` | App | Standalone entry point (`--stdio` for stdio, default for web) |
 
@@ -804,10 +806,47 @@ SecurityHandshakeMcpProvider → McpToolProvider (server-side)
 ```yaml
 jaiclaw:
   messaging:
-    enabled: true
-    allowed-channels: [telegram, slack, email, sms]
-    max-recipients-per-broadcast: 100
+    enabled: true                         # default false — nothing is registered otherwise
+    # Single-tenant mode: channels MCP callers may send through. EMPTY = NONE (since 1.5.0).
+    allowed-channels: [telegram, slack]
+    allowed-peers:                        # optional; a channel with no entry allows any recipient
+      telegram: ["123456789"]
+    # Multi-tenant mode: only these apply — the global lists are NOT a fallback.
+    tenants:
+      acme:
+        allowed-channels: [slack]
+        allowed-peers:
+          slack: [C0123ACME]
+    max-recipients-per-broadcast: 50
+    send-role: ROLE_MESSAGING_SENDER      # send_message, broadcast_message, agent_chat_async, agent_chat delivery
+    read-role: ROLE_MESSAGING_READER      # list/read every session in the tenant (else: own sessions only)
+    chat-role: ""                         # agent_chat; blank = any authenticated principal
+    agent-chat-tool-profile: MINIMAL      # ceiling on the agent's tool profile for agent_chat*
+    stdio:                                # --stdio launcher only (no transport auth)
+      principal: ""                       # blank = refuse every stdio call
+      tenant-id: ""
+      roles: []
 ```
+
+### Access rules (SEV-008, SEV-005b)
+
+- **Authentication is mandatory.** Every tool needs an authenticated, non-anonymous principal
+  (`AnonymousAuthenticationToken` does not count). Without Spring Security, or with
+  `jaiclaw.security.mode=none`, every call returns `Not authenticated` and the first refusal is
+  logged at WARN. In multi-tenant mode a principal bound to another tenant than the request's is
+  refused (`cross-tenant access denied`), and a request with no tenant gets `Tenant required`.
+- **Roles.** A role matches an authority exactly or with the `ROLE_` prefix added/removed (API-key
+  roles are raw strings, JWT roles get `ROLE_`). Blank = any authenticated principal.
+- **Sending** needs `send-role` and a channel (and recipient, if `allowed-peers` lists any for it)
+  in the caller's scope. `broadcast_message` checks every recipient first and sends nothing if any is
+  out of scope.
+- **Reading.** `list_sessions` / `get_conversation` show only the caller's tenant, and only sessions
+  the caller opened with `agent_chat` unless it holds `read-role`. A session the caller may not read
+  answers exactly like a missing one.
+- **Agent chat.** The session is keyed `…:{channel}:mcp:mcp-{urlencoded principal}` — the caller's
+  `peerId` argument only names the delivery target — and the agent runs under at most
+  `agent-chat-tool-profile`.
+- **Errors** are generic; delivery failures return the error code only, causes go to the log.
 
 ### Transport Support
 
@@ -815,7 +854,9 @@ The messaging MCP server is accessible via three transports:
 
 1. **HTTP REST** — automatic via `McpController` at `/mcp/messaging/tools/*`
 2. **SSE** — via `McpSseServerController` at `GET /mcp/messaging/sse` + `POST /mcp/messaging/jsonrpc`
-3. **Stdio** — via standalone JAR: `java -jar jaiclaw-messaging.jar --stdio`
+3. **Stdio** — via standalone JAR: `java -jar jaiclaw-messaging.jar --stdio`. stdio has no
+   authentication, so calls run as `jaiclaw.messaging.stdio.principal` (with `stdio.roles` and, in
+   multi-tenant mode, `stdio.tenant-id`); unset, every call is refused.
 
 ### Architecture
 

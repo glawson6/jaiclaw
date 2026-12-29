@@ -307,7 +307,7 @@ curl -X POST http://localhost:8080/mcp/weather/tools/current \
 |---|---|---|
 | `ascii-render` | `core/jaiclaw-tools` | `ascii_render` (diagrams / plots), `ascii_box` (text box) |
 | `docs` | `extensions/jaiclaw-docs` | Full-text search across bundled documentation + browsable doc resources |
-| `messaging` | `extensions/jaiclaw-messaging` | 8 tools — send message, broadcast, list channels, agent chat, session mgmt |
+| `messaging` | `extensions/jaiclaw-messaging` | 8 tools — send message, broadcast, list channels, agent chat, session mgmt. Opt-in (`jaiclaw.messaging.enabled`); authenticated callers only, role-gated sends to a per-tenant channel allow-list, reads scoped to the caller's own sessions — see the dev guide's `jaiclaw-messaging` section |
 | `agentmind-memory` | `extensions/jaiclaw-agentmind-memory` | Read + reflect on user memory (TENANT / AGENT / PEER scopes) |
 | `agentmind-soul` | `extensions/jaiclaw-agentmind-soul` | Per-agent Soul markdown read/write |
 | `calendar` | `extensions/jaiclaw-calendar` | Calendar CRUD, event scheduling |
