@@ -32,7 +32,23 @@ public record JaiClawSecurityProperties(
         List<ApiKeyEntry> apiKeys,
         String defaultToolProfile
 ) {
-    public JaiClawSecurityProperties() {
+    /**
+     * The defaults the binder produces when no {@code jaiclaw.security.*} property is set.
+     * For programmatic use (tests, builders); the binder never sees a factory method.
+     */
+    public static JaiClawSecurityProperties defaults() {
+        return new JaiClawSecurityProperties();
+    }
+
+    /**
+     * Deliberately {@code private}: a second public constructor on a
+     * {@code @ConfigurationProperties} record lets Spring Boot 4's binder pick it
+     * and silently ignore every bound value (the trap that left
+     * {@code jaiclaw.security.jwt.*} and {@code role-mapping.*} unbound before
+     * 1.5.0). Use {@link #defaults()}.
+     */
+    @SuppressWarnings("unused")
+    private JaiClawSecurityProperties() {
         this(false, null, null, null, true,
                 JwtProperties.defaults(), RoleMappingProperties.defaults(), RateLimitProperties.defaults(),
                 false, false, ApiKeyFilterProperties.defaults(), List.of(), null);

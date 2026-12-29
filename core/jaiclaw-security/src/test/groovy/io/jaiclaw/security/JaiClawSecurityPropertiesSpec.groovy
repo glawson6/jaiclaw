@@ -9,7 +9,7 @@ class JaiClawSecurityPropertiesSpec extends Specification {
 
     def "default mode is api-key"() {
         when:
-        def props = new JaiClawSecurityProperties()
+        def props = JaiClawSecurityProperties.defaults()
 
         then:
         props.mode() == "api-key"
@@ -78,7 +78,7 @@ class JaiClawSecurityPropertiesSpec extends Specification {
 
     def "apiKeyFile defaults to ~/.jaiclaw/api-key"() {
         when:
-        def props = new JaiClawSecurityProperties()
+        def props = JaiClawSecurityProperties.defaults()
 
         then:
         props.apiKeyFile() == System.getProperty("user.home") + "/.jaiclaw/api-key"
@@ -100,7 +100,7 @@ class JaiClawSecurityPropertiesSpec extends Specification {
 
     def "apiKeyFilter defaults to the hard-coded skip list"() {
         when:
-        def props = new JaiClawSecurityProperties()
+        def props = JaiClawSecurityProperties.defaults()
 
         then:
         props.apiKeyFilter() != null
@@ -221,7 +221,7 @@ class JaiClawSecurityPropertiesSpec extends Specification {
 
     def "default-tool-profile defaults to MINIMAL when unset"() {
         when:
-        JaiClawSecurityProperties props = new JaiClawSecurityProperties()
+        JaiClawSecurityProperties props = JaiClawSecurityProperties.defaults()
 
         then:
         props.defaultToolProfile() == "MINIMAL"
@@ -266,5 +266,40 @@ class JaiClawSecurityPropertiesSpec extends Specification {
         "full"   || io.jaiclaw.core.tool.ToolProfile.FULL
         "CODING" || io.jaiclaw.core.tool.ToolProfile.CODING
         "  "     || io.jaiclaw.core.tool.ToolProfile.MINIMAL
+    }
+
+    // Boot 4 record-binder trap: a second public constructor on a @ConfigurationProperties
+    // record (or a nested record) lets the binder pick it and ignore every bound value. That
+    // left jaiclaw.security.jwt.* and role-mapping.* unbound before 1.5.0 (SEV-066).
+    def "#type.simpleName has exactly one public constructor"() {
+        expect:
+        type.constructors.size() == 1
+
+        where:
+        type << ([JaiClawSecurityProperties] + JaiClawSecurityProperties.declaredClasses.findAll { it.isRecord() })
+    }
+
+    def "top-level and nested properties bind from configuration"() {
+        given:
+        def source = new org.springframework.boot.context.properties.source.MapConfigurationPropertySource([
+                "jaiclaw.security.mode"                                 : "jwt",
+                "jaiclaw.security.default-tool-profile"                 : "coding",
+                "jaiclaw.security.require-https"                        : "true",
+                "jaiclaw.security.jwt.secret"                           : "0123456789abcdef0123456789abcdef",
+                "jaiclaw.security.jwt.issuer"                           : "acme",
+                "jaiclaw.security.role-mapping.role-to-profile.admin"   : "full",
+        ])
+
+        when:
+        JaiClawSecurityProperties props = new org.springframework.boot.context.properties.bind.Binder([source])
+                .bind("jaiclaw.security", JaiClawSecurityProperties).get()
+
+        then:
+        props.mode() == "jwt"
+        props.defaultToolProfile() == "coding"
+        props.requireHttps()
+        props.jwt().secret() == "0123456789abcdef0123456789abcdef"
+        props.jwt().issuer() == "acme"
+        props.roleMapping().roleToProfile() == [admin: "full"]
     }
 }
