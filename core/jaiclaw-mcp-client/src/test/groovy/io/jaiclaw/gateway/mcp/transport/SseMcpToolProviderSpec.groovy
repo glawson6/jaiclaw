@@ -134,4 +134,36 @@ class SseMcpToolProviderSpec extends Specification {
         then:
         noExceptionThrown()
     }
+
+    @spock.lang.Unroll
+    def "endpoint '#endpoint' against #base -> #expected"() {
+        given:
+        def provider = new SseMcpToolProvider("s", "S", base, Stub(SseHttpTransport))
+
+        expect:
+        if (expected == "REFUSED") {
+            try {
+                provider.resolveSameOriginEndpoint(endpoint)
+                assert false, "expected refusal"
+            } catch (IllegalArgumentException e) {
+                assert e.message.contains("not the origin")
+            }
+        } else {
+            assert provider.resolveSameOriginEndpoint(endpoint) == expected
+        }
+
+        where:
+        base                         | endpoint                          | expected
+        "http://h:8080/sse"          | "/message?s=1"                    | "http://h:8080/message?s=1"
+        "http://h:8080/mcp/sse"      | "message"                         | "http://h:8080/mcp/message"
+        "http://h:8080/sse"          | "http://h:8080/m"                 | "http://h:8080/m"
+        "https://H/sse"              | "https://h:443/m"                 | "https://h:443/m"
+        "http://h/sse"               | "http://h:80/m"                   | "http://h:80/m"
+        "http://h:8080/sse"          | "http://h:8081/m"                 | "REFUSED"
+        "http://h:8080/sse"          | "https://h:8080/m"                | "REFUSED"
+        "http://h:8080/sse"          | "http://other:8080/m"             | "REFUSED"
+        "http://h:8080/sse"          | "//other:8080/m"                  | "REFUSED"
+        "http://h:8080/sse"          | "http://h:8080@evil/m"            | "REFUSED"
+    }
 }
+

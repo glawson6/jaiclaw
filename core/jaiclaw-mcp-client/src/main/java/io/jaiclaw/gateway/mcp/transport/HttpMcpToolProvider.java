@@ -15,7 +15,6 @@ import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
-import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.atomic.AtomicInteger;
@@ -32,6 +31,7 @@ public class HttpMcpToolProvider implements McpToolProvider {
     private static final String SESSION_ID_HEADER = "Mcp-Session-Id";
     private static final String ACCEPT_INIT = "application/json, text/event-stream";
     private static final String ACCEPT_JSON = "application/json";
+    static final int MAX_LOGGED_BODY = 512;
 
     private final String serverName;
     private final String description;
@@ -66,22 +66,13 @@ public class HttpMcpToolProvider implements McpToolProvider {
         sendRequest("initialize", initParams, ACCEPT_INIT);
         sendNotification("notifications/initialized");
         refreshTools();
-        log.info("HTTP MCP server '{}' initialized: {} ({} tools, sessionId={})",
-                serverName, url, cachedTools.size(), sessionId);
+        log.info("HTTP MCP server '{}' initialized: {} ({} tools)", serverName, url, cachedTools.size());
+        log.debug("HTTP MCP server '{}' session id: {}", serverName, sessionId);
     }
 
     private void refreshTools() throws Exception {
         JsonNode result = sendRequest("tools/list", Map.of());
-        cachedTools = new ArrayList<>();
-        JsonNode tools = result.get("tools");
-        if (tools != null && tools.isArray()) {
-            for (JsonNode tool : tools) {
-                String name = tool.get("name").asText();
-                String desc = tool.has("description") ? tool.get("description").asText() : "";
-                String schema = tool.has("inputSchema") ? mapper.writeValueAsString(tool.get("inputSchema")) : "{}";
-                cachedTools.add(new McpToolDefinition(name, desc, schema));
-            }
-        }
+        cachedTools = McpToolListParser.parse(serverName, result, mapper);
     }
 
     @Override
@@ -144,8 +135,8 @@ public class HttpMcpToolProvider implements McpToolProvider {
         response.headers().firstValue(SESSION_ID_HEADER).ifPresent(sid -> this.sessionId = sid);
 
         if (response.statusCode() != 200) {
-            log.error("HTTP MCP request to {} failed — method: {}, status: {}, response headers: {}, body: {}",
-                    url, method, response.statusCode(), response.headers().map(), response.body());
+            log.error("HTTP MCP request to server '{}' failed — method: {}, status: {}, body: {}",
+                    serverName, method, response.statusCode(), truncate(response.body()));
             throw new Exception("HTTP MCP request failed with status " + response.statusCode());
         }
 
@@ -156,6 +147,12 @@ public class HttpMcpToolProvider implements McpToolProvider {
         }
 
         return responseNode.get("result");
+    }
+
+    /** Error bodies are logged at most {@value #MAX_LOGGED_BODY} chars; headers are never logged. */
+    static String truncate(String body) {
+        if (body == null) return "";
+        return body.length() <= MAX_LOGGED_BODY ? body : body.substring(0, MAX_LOGGED_BODY) + "...(truncated)";
     }
 
     private void sendNotification(String method) throws Exception {

@@ -18,6 +18,11 @@ import java.util.Map;
 /**
  * REST controller exposing hosted MCP servers at {@code /mcp/{serverName}}.
  * Supports tool listing/execution and resource listing/reading.
+ *
+ * <p>Client connections to remote servers ({@code jaiclaw.mcp-servers.<name>}) are
+ * reachable here only when their entry sets {@code expose-via-gateway: true};
+ * otherwise every route answers 404 exactly as for an unknown server, and the
+ * server is left out of the listing. Locally hosted providers are always reachable.
  */
 @RestController
 @RequestMapping("/mcp")
@@ -40,17 +45,17 @@ public class McpController {
     /** List all available MCP servers. */
     @GetMapping
     public ResponseEntity<Map<String, Object>> listServers() {
-        var servers = registry.serverNames().stream()
+        List<Map<String, Object>> servers = registry.gatewayServerNames().stream()
                 .map(name -> {
                     Map<String, Object> info = new LinkedHashMap<>();
                     info.put("name", name);
 
-                    registry.get(name).ifPresent(p -> {
+                    registry.getForGateway(name).ifPresent(p -> {
                         info.put("description", p.getServerDescription());
                         info.put("toolCount", p.getTools().size());
                     });
 
-                    registry.getResourceProvider(name).ifPresent(p -> {
+                    registry.getResourceProviderForGateway(name).ifPresent(p -> {
                         info.putIfAbsent("description", p.getServerDescription());
                         info.put("resourceCount", p.getResources().size());
                     });
@@ -64,7 +69,7 @@ public class McpController {
     /** List tools for a specific MCP server. */
     @GetMapping("/{serverName}/tools")
     public ResponseEntity<Map<String, Object>> listTools(@PathVariable String serverName) {
-        return registry.get(serverName)
+        return registry.getForGateway(serverName)
                 .map(provider -> {
                     List<Map<String, String>> tools = provider.getTools().stream()
                             .map(t -> Map.of(
@@ -85,7 +90,7 @@ public class McpController {
             @RequestBody(required = false) Map<String, Object> args,
             @RequestHeader Map<String, String> headers) {
 
-        return registry.get(serverName).map(provider -> {
+        return registry.getForGateway(serverName).map(provider -> {
             // Resolve tenant from headers
             TenantContext tenant = TenantContextHolder.get();
             if (tenant == null && tenantResolver != null) {
@@ -116,7 +121,7 @@ public class McpController {
     /** List resources for a specific MCP server. */
     @GetMapping("/{serverName}/resources")
     public ResponseEntity<Map<String, Object>> listResources(@PathVariable String serverName) {
-        return registry.getResourceProvider(serverName)
+        return registry.getResourceProviderForGateway(serverName)
                 .map(provider -> {
                     List<Map<String, String>> resources = provider.getResources().stream()
                             .map(r -> {
@@ -142,7 +147,7 @@ public class McpController {
             @RequestBody Map<String, String> body,
             @RequestHeader Map<String, String> headers) {
 
-        return registry.getResourceProvider(serverName).map(provider -> {
+        return registry.getResourceProviderForGateway(serverName).map(provider -> {
             String uri = body.get("uri");
             if (uri == null || uri.isBlank()) {
                 return ResponseEntity.badRequest().<Map<String, Object>>body(

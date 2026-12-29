@@ -13,7 +13,7 @@ import java.util.List;
  * jaiclaw:
  *   mcp-client:
  *     enabled: true                 # connect to jaiclaw.mcp-servers.* at startup
- *     default-tool-profiles: [coding, messaging]
+ *     default-tool-profiles: [coding]
  *     reconnect:
  *       enabled: true
  *       initial-delay: 2s
@@ -24,6 +24,7 @@ import java.util.List;
  * @param enabled             connect to configured servers (the {@code McpServerRegistry}
  *                            bean is created either way, so gateway MCP hosting is unaffected)
  * @param defaultToolProfiles profiles for bridged tools when a server sets no {@code profiles}
+ *                            (default {@code [coding]}; FULL always applies)
  * @param reconnect           background retry for servers that are down at startup
  */
 @ConfigurationProperties(prefix = "jaiclaw.mcp-client")
@@ -32,7 +33,7 @@ public record McpClientProperties(Boolean enabled, List<String> defaultToolProfi
     public McpClientProperties {
         if (enabled == null) enabled = Boolean.TRUE;
         if (defaultToolProfiles == null || defaultToolProfiles.isEmpty()) {
-            defaultToolProfiles = List.of("coding", "messaging");
+            defaultToolProfiles = List.of("coding");
         }
         if (reconnect == null) reconnect = new Reconnect(null, null, null, null);
     }

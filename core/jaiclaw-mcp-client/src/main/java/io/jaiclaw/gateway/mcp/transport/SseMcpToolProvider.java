@@ -15,7 +15,6 @@ import java.io.InputStream;
 import java.io.InputStreamReader;
 import java.net.URI;
 import java.nio.charset.StandardCharsets;
-import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.CompletableFuture;
@@ -91,13 +90,24 @@ public class SseMcpToolProvider implements McpToolProvider, McpConnectionLossAwa
                 String currentEvent = null;
                 String line;
                 while ((line = reader.readLine()) != null) {
-                    log.debug("[{}] SSE reader: line='{}' currentEvent={}", serverName, line, currentEvent);
+                    if (log.isTraceEnabled()) {
+                        log.trace("[{}] SSE reader: line='{}' currentEvent={}", serverName, line, currentEvent);
+                    }
                     if (line.startsWith("event:")) {
                         currentEvent = line.substring(6).trim();
                     } else if (line.startsWith("data:")) {
                         String data = line.substring(5).trim();
                         if ("endpoint".equals(currentEvent)) {
-                            postEndpoint = resolveUrl(data);
+                            String resolved;
+                            try {
+                                resolved = resolveSameOriginEndpoint(data);
+                            } catch (IllegalArgumentException e) {
+                                error.set(e);
+                                endpointLatch.countDown();
+                                try { reader.close(); } catch (Exception ignored) { /* best effort */ }
+                                return; // refuse the connection; never POST elsewhere
+                            }
+                            postEndpoint = resolved;
                             connected = true;
                             log.debug("[{}] SSE reader: endpoint discovered: {}", serverName, postEndpoint);
                             endpointLatch.countDown();
@@ -208,20 +218,57 @@ public class SseMcpToolProvider implements McpToolProvider, McpConnectionLossAwa
                 }
             } else {
                 // Notification (no id) — log and ignore
-                log.debug("Received SSE notification: {}", data);
+                log.trace("Received SSE notification: {}", data);
             }
         } catch (Exception e) {
-            log.warn("Failed to parse SSE message: {}", data, e);
+            log.warn("[{}] Failed to parse SSE message ({} chars): {}", serverName,
+                    data == null ? 0 : data.length(), e.toString());
+            log.trace("[{}] Unparseable SSE message: {}", serverName, data);
         }
     }
 
-    private String resolveUrl(String endpoint) {
-        if (endpoint.startsWith("http://") || endpoint.startsWith("https://")) {
-            return endpoint;
-        }
-        // Relative URL — resolve against base
+    /**
+     * Resolves the server-announced POST endpoint against the configured SSE url and
+     * requires the same origin (scheme + host + port). A server must not be able to
+     * redirect JSON-RPC traffic — and the bearer token sent with it — to another host.
+     *
+     * @throws IllegalArgumentException for an unparseable or cross-origin endpoint
+     */
+    String resolveSameOriginEndpoint(String endpoint) {
         URI base = URI.create(url);
-        return base.resolve(endpoint).toString();
+        URI resolved;
+        try {
+            resolved = base.resolve(endpoint == null ? "" : endpoint.trim());
+        } catch (IllegalArgumentException e) {
+            throw new IllegalArgumentException("MCP server '" + serverName
+                    + "' announced an unparseable SSE POST endpoint", e);
+        }
+        if (!sameOrigin(base, resolved)) {
+            throw new IllegalArgumentException("MCP server '" + serverName + "' announced a POST endpoint on "
+                    + origin(resolved) + ", which is not the origin of the configured url ("
+                    + origin(base) + ") — refusing the connection");
+        }
+        return resolved.toString();
+    }
+
+    private static boolean sameOrigin(URI a, URI b) {
+        return a.getScheme() != null && a.getScheme().equalsIgnoreCase(b.getScheme())
+                && a.getHost() != null && a.getHost().equalsIgnoreCase(b.getHost())
+                && effectivePort(a) == effectivePort(b);
+    }
+
+    private static int effectivePort(URI uri) {
+        if (uri.getPort() != -1) return uri.getPort();
+        String scheme = uri.getScheme() == null ? "" : uri.getScheme().toLowerCase(java.util.Locale.ROOT);
+        return switch (scheme) {
+            case "http" -> 80;
+            case "https" -> 443;
+            default -> -1;
+        };
+    }
+
+    private static String origin(URI uri) {
+        return uri.getScheme() + "://" + uri.getHost() + (uri.getPort() == -1 ? "" : ":" + uri.getPort());
     }
 
     private void sendInitialize() throws Exception {
@@ -235,16 +282,7 @@ public class SseMcpToolProvider implements McpToolProvider, McpConnectionLossAwa
 
     private void refreshTools() throws Exception {
         JsonNode result = sendRequest("tools/list", Map.of());
-        cachedTools = new ArrayList<>();
-        JsonNode tools = result.get("tools");
-        if (tools != null && tools.isArray()) {
-            for (JsonNode tool : tools) {
-                String name = tool.get("name").asText();
-                String desc = tool.has("description") ? tool.get("description").asText() : "";
-                String schema = tool.has("inputSchema") ? mapper.writeValueAsString(tool.get("inputSchema")) : "{}";
-                cachedTools.add(new McpToolDefinition(name, desc, schema));
-            }
-        }
+        cachedTools = McpToolListParser.parse(serverName, result, mapper);
     }
 
     @Override

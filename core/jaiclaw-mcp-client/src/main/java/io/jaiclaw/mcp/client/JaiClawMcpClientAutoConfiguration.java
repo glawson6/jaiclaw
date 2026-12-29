@@ -3,6 +3,7 @@ package io.jaiclaw.mcp.client;
 import io.jaiclaw.config.JaiClawProperties;
 import io.jaiclaw.core.mcp.McpResourceProvider;
 import io.jaiclaw.core.mcp.McpToolProvider;
+import io.jaiclaw.core.tenant.TenantGuard;
 import io.jaiclaw.core.tool.ToolProfile;
 import io.jaiclaw.gateway.mcp.McpServerConfigBootstrap;
 import io.jaiclaw.gateway.mcp.McpServerRegistry;
@@ -86,9 +87,13 @@ public class JaiClawMcpClientAutoConfiguration {
         @ConditionalOnMissingBean
         public RemoteMcpToolRegistrar remoteMcpToolRegistrar(
                 ObjectProvider<ToolRegistry> toolRegistry,
+                ObjectProvider<TenantGuard> tenantGuard,
                 McpClientProperties clientProperties) {
+            // TenantGuard is resolved lazily (it is defined by a later auto-configuration);
+            // absent = single-tenant.
             return new RemoteMcpToolRegistrar(toolRegistry::getIfAvailable,
-                    parseProfiles(clientProperties.defaultToolProfiles()));
+                    parseProfiles(clientProperties.defaultToolProfiles()),
+                    tenantGuard::getIfAvailable);
         }
     }
 

@@ -255,6 +255,41 @@ class McpSseServerControllerSpec extends Specification {
         response.statusCode.value() == 404
     }
 
+    def "a client connection that is not gateway-exposed is unknown on every route"() {
+        given:
+        registry.registerClient(mockToolProvider("remote"), false)
+        def call = objectMapper.readTree('''
+            {"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"tool_one","arguments":{}}}
+        ''')
+
+        when:
+        controller.sseConnect("remote")
+
+        then:
+        thrown(IllegalArgumentException)
+
+        when:
+        def response = controller.jsonRpc("remote", call, [:])
+
+        then:
+        response.statusCode.value() == 404
+    }
+
+    def "a gateway-exposed client connection is served"() {
+        given:
+        registry.registerClient(mockToolProvider("remote"), true)
+        def list = objectMapper.readTree('''
+            {"jsonrpc":"2.0","id":1,"method":"tools/list","params":{}}
+        ''')
+
+        when:
+        def response = controller.jsonRpc("remote", list, [:])
+
+        then:
+        response.statusCode.value() == 200
+        response.body.get("result").get("tools").size() == 2
+    }
+
     // ── helpers ──
 
     private McpToolProvider mockToolProvider(String name) {

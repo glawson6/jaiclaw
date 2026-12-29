@@ -107,13 +107,16 @@ jaiclaw:
     calendar:
       type: sse                                   # sse | http | stdio
       url: ${CALENDAR_SERVER_URL:http://localhost:8283}/sse
+      auth-token: ${CALENDAR_MCP_TOKEN:}          # optional; sse + http send Authorization: Bearer <token>
       tool-prefix: calendar_                      # optional: LLM sees calendar_create_event
-      tools: [create_event, create_reminder, complete_task]   # optional exact-name allow-list
+      tools: [create_event, create_reminder, complete_task]   # REQUIRED allow-list; ["*"] = every tool
       expose-to-agent: true                       # default false; true = the LLM sees these tools
-      profiles: [coding, messaging]               # optional; default jaiclaw.mcp-client.default-tool-profiles
+      profiles: [coding]                          # optional; default jaiclaw.mcp-client.default-tool-profiles
+      tenants: [acme, globex]                     # multi-tenant only; ["*"] = every tenant; default none
+      expose-via-gateway: false                   # default false; true = also reachable at /mcp/calendar
   mcp-client:
     enabled: true                                 # false = no outbound connections (registry still created)
-    default-tool-profiles: [coding, messaging]    # FULL always includes them
+    default-tool-profiles: [coding]               # default [coding]; FULL always includes them
     reconnect:                                    # servers down at startup, and dropped SSE streams,
                                                   # are retried in the background
       enabled: true
@@ -123,16 +126,57 @@ jaiclaw:
 ```
 
 Tools reach the agent only from servers that set `expose-to-agent: true`. A server without it
-is still connected and served through the gateway's MCP routing, but adds nothing to the
-LLM's tool list, so configuring a server never silently grows the prompt.
+is still connected, but adds nothing to the LLM's tool list, so configuring a server never
+silently grows the prompt.
 
-For an exposed server, each tool from `tools/list` becomes a `RemoteMcpToolCallback` in the `ToolRegistry`
-(section `mcp`, source `mcp`): name = prefix + remote name, description and JSON input schema
-from the server; a call sends `tools/call` with the remote name, and a remote `isError`
-result becomes `ToolResult.Error` with the remote message. A remote tool never replaces an
-existing tool of the same local name (WARN; use `tool-prefix`). A server that is down at
-startup logs a WARN and does not fail startup; its tools are registered when a background
-retry connects.
+**The `tools` allow-list is required.** It is enforced at the provider layer for every client
+connection, so the agent bridge and the gateway route both see — and can call — only the listed
+tools. An empty list exposes **nothing** (a server with `expose-to-agent: true` and no `tools`
+logs one WARN saying so); `tools: ["*"]` is the explicit opt-in to every tool the server offers,
+including tools it adds later. Prefer exact names: a remote server decides what its tools are
+called and what their descriptions say, and those descriptions become model context.
+
+For an exposed server, each allowed tool from `tools/list` becomes a `RemoteMcpToolCallback` in
+the `ToolRegistry` (section `mcp`, source `mcp`, profiles `default-tool-profiles` = `[coding]`
+unless the server sets `profiles`): name = prefix + remote name, JSON input schema from the
+server; a call sends `tools/call` with the remote name, and a remote `isError` result becomes
+`ToolResult.Error` with the remote message. A local failure (transport error, timeout) reaches
+the model only as `remote MCP tool '<name>' failed` — the cause is logged at WARN. Hardening
+applied to what the remote server chooses:
+
+- **Names** — the remote name and the final local name (prefix + name) must match
+  `^[A-Za-z0-9_-]{1,64}$`; anything else is skipped with a WARN. A `tools/list` entry with no
+  or a blank name is skipped (WARN) instead of failing the connection.
+- **Descriptions** — Unicode format characters (zero-width, bidi controls), the TAG block
+  U+E0000–U+E007F and control characters other than `\n`/`\t` are stripped, and the text is
+  capped at 1024 characters (`…`).
+- **Changes on reconnect** — each bridged tool is fingerprinted (SHA-256 of name, description
+  and input schema). When a reconnect brings a different definition for a tool that was already
+  bridged, it is still registered but a WARN names the server and tool.
+
+A remote tool never replaces an existing tool of the same local name (WARN; use `tool-prefix`).
+A server that is down at startup logs a WARN and does not fail startup; its tools are registered
+when a background retry connects.
+
+**Multi-tenancy.** Bridged tools are deployment-level, and every caller shares the server's
+single `auth-token`. With `jaiclaw.tenant.mode=multi`, a call is allowed only when the current
+tenant is listed in the server's `tenants` (or `tenants: ["*"]`); other tenants get
+`Remote MCP tool '<name>' is not available for this tenant`. An exposed server with no `tenants`
+in multi-tenant mode logs one WARN — its tools are refused for every tenant. In single-tenant
+mode `tenants` is ignored.
+
+**Gateway exposure.** A client connection is a client of this app, not a service it
+re-publishes: `/mcp/{server}` (REST and the hosted SSE/JSON-RPC routes) answers **404**, exactly
+as for an unknown server, for every configured `jaiclaw.mcp-servers.<name>` entry unless it sets
+`expose-via-gateway: true`, and leaves it out of `GET /mcp`. When exposed, the gateway still sees
+only the allow-listed tools. Locally hosted `McpToolProvider` / `McpResourceProvider` beans are
+unaffected.
+
+**SSE transport.** `auth-token` is sent as `Authorization: Bearer <token>` on the SSE `GET` and on
+every JSON-RPC `POST` (both the WebClient and the `java.net.http` transport). The POST endpoint
+the server announces in its `endpoint` event is resolved against the configured `url` and must
+have the same scheme, host and port; a cross-origin endpoint fails that connection with an error
+(the token is never sent elsewhere and never logged).
 
 A dropped SSE stream is re-established. When the stream of a connected `sse` server ends or
 fails (server restart, network drop), the client logs one WARN, fails any in-flight calls at
@@ -147,10 +191,11 @@ stateless (each call is its own request) and need no reconnect; `stdio` servers 
 if their process exits.
 
 Both the flat form above (`jaiclaw.mcp-servers.<name>.*`) and the record-shaped
-`jaiclaw.mcp-servers.servers.<name>.*` are accepted.
+`jaiclaw.mcp-servers.servers.<name>.*` are accepted — and both connect at startup (before 1.5.0
+the flat form was silently ignored).
 
-Scope limits: these are global, deployment-level tools. Per-agent / per-tenant `mcp-servers`
-references (`AgentConfig.mcpServers`, tenant YAML) are not used to filter them — use the agent
+Scope limits: these are global, deployment-level tools. Per-agent `mcp-servers` references
+(`AgentConfig.mcpServers`, tenant YAML) are not used to filter them — use `tenants`, the agent
 tool policy allow/deny lists or `profiles`. Tenant runtimes that snapshot tools when created
 only see remote tools that were connected at that time.
 

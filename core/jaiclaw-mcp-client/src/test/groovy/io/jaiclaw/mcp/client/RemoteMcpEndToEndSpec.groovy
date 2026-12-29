@@ -26,8 +26,8 @@ class RemoteMcpEndToEndSpec extends Specification {
     def toolRegistry = new ToolRegistry()
     def registry = new McpServerRegistry()
 
-    static McpServerEntry sse(String url, String prefix = null, List<String> tools = null) {
-        new McpServerEntry("Test", "sse", null, null, url, null, true, prefix, tools, true, null)
+    static McpServerEntry sse(String url, String prefix = null, List<String> tools = ["*"]) {
+        new McpServerEntry("Test", "sse", null, null, url, null, true, prefix, tools, true, null, null, null)
     }
 
     def "lists remote tools and calls them through the agent ToolCallback (default transport)"() {

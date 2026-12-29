@@ -51,10 +51,10 @@ public final class McpTransportFactory {
                 SseHttpTransport transport;
                 if (isWebClientAvailable()) {
                     log.info("Using WebClient SSE transport for MCP server '{}'", name);
-                    transport = new WebClientSseTransport();
+                    transport = new WebClientSseTransport(entry.authToken());
                 } else {
                     log.info("Using Java HttpClient SSE transport for MCP server '{}'", name);
-                    transport = new JavaHttpSseTransport(name);
+                    transport = new JavaHttpSseTransport(name, entry.authToken());
                 }
                 SseMcpToolProvider provider = new SseMcpToolProvider(
                         name, entry.description(), entry.url(), transport);

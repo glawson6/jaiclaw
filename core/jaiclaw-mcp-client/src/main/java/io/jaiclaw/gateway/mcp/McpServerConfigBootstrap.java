@@ -47,7 +47,12 @@ import java.util.concurrent.TimeUnit;
  *       provider return {@code "MCP server '<name>' is reconnecting"}. With
  *       {@code jaiclaw.mcp-client.reconnect.enabled=false} a dropped server stays down.</li>
  * </ul>
- * The legacy {@code (JaiClawProperties, McpServerRegistry)} constructor keeps the
+ * Security (1.5.0): each connection is wrapped in an {@link AllowListMcpToolProvider}
+ * enforcing the entry's {@code tools} allow-list (empty = nothing, {@code ["*"]} = all)
+ * and registered with {@link McpServerRegistry#registerClient}, which keeps it off the
+ * gateway's {@code /mcp/{server}} routes unless {@code expose-via-gateway: true}.
+ *
+ * <p>The legacy {@code (JaiClawProperties, McpServerRegistry)} constructor keeps the
  * pre-1.5.0 behaviour: one attempt, WARN on failure, no listeners.
  */
 public class McpServerConfigBootstrap implements SmartInitializingSingleton, DisposableBean {
@@ -104,6 +109,11 @@ public class McpServerConfigBootstrap implements SmartInitializingSingleton, Dis
                 log.debug("Skipping disabled MCP server: {}", name);
                 continue;
             }
+            if (Boolean.TRUE.equals(config.exposeViaGateway()) && config.tools().isEmpty()) {
+                log.warn("MCP server '{}' has expose-via-gateway=true but no tools allow-list — the gateway "
+                        + "route /mcp/{} lists no tools. Set jaiclaw.mcp-servers.{}.tools (or [\"*\"])",
+                        name, name, name);
+            }
 
             if (tryConnect(name, config, 1) == Outcome.RETRYABLE_FAILURE) {
                 scheduleRetry(name, config, 1, reconnectPolicy.initialDelay());
@@ -116,7 +126,7 @@ public class McpServerConfigBootstrap implements SmartInitializingSingleton, Dis
     private Outcome tryConnect(String name, McpServerEntry config, int attempt) {
         McpToolProvider provider;
         try {
-            provider = providerFactory.create(name, config);
+            provider = AllowListMcpToolProvider.wrap(providerFactory.create(name, config), config);
         } catch (Exception e) {
             boolean configError = isConfigError(e);
             String retryNote = reconnectPolicy.enabled() && !configError
@@ -132,7 +142,7 @@ public class McpServerConfigBootstrap implements SmartInitializingSingleton, Dis
         }
         McpToolProvider previous = registry.get(name).orElse(null);
         createdProviders.add(provider);
-        registry.register(provider);
+        registry.registerClient(provider, Boolean.TRUE.equals(config.exposeViaGateway()));
         if (previous != null && previous != provider && createdProviders.remove(previous)) {
             closeQuietly(previous);
         }

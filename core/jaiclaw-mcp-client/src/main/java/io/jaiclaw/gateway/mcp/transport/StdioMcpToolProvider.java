@@ -228,16 +228,7 @@ public class StdioMcpToolProvider implements McpToolProvider, DisposableBean {
 
     private void refreshTools() throws IOException {
         JsonNode result = sendRequest("tools/list", Map.of());
-        cachedTools = new ArrayList<>();
-        JsonNode tools = result.get("tools");
-        if (tools != null && tools.isArray()) {
-            for (JsonNode tool : tools) {
-                String name = tool.get("name").asText();
-                String desc = tool.has("description") ? tool.get("description").asText() : "";
-                String schema = tool.has("inputSchema") ? mapper.writeValueAsString(tool.get("inputSchema")) : "{}";
-                cachedTools.add(new McpToolDefinition(name, desc, schema));
-            }
-        }
+        cachedTools = McpToolListParser.parse(serverName, result, mapper);
     }
 
     @Override

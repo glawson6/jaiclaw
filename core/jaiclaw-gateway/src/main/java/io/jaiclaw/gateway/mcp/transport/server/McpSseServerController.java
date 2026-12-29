@@ -56,7 +56,7 @@ public class McpSseServerController {
      */
     @GetMapping(value = "/{serverName}/sse", produces = MediaType.TEXT_EVENT_STREAM_VALUE)
     public SseEmitter sseConnect(@PathVariable String serverName) {
-        if (!registry.hasToolProvider(serverName) && !registry.hasResourceProvider(serverName)) {
+        if (!registry.hasGatewayToolProvider(serverName) && !registry.hasGatewayResourceProvider(serverName)) {
             throw new IllegalArgumentException("Unknown MCP server: " + serverName);
         }
 
@@ -85,7 +85,7 @@ public class McpSseServerController {
             @RequestBody JsonNode request,
             @RequestHeader Map<String, String> headers) {
 
-        if (!registry.hasToolProvider(serverName) && !registry.hasResourceProvider(serverName)) {
+        if (!registry.hasGatewayToolProvider(serverName) && !registry.hasGatewayResourceProvider(serverName)) {
             return ResponseEntity.notFound().build();
         }
 
@@ -134,10 +134,10 @@ public class McpSseServerController {
         result.put("protocolVersion", PROTOCOL_VERSION);
 
         ObjectNode capabilities = objectMapper.createObjectNode();
-        if (registry.hasToolProvider(serverName)) {
+        if (registry.hasGatewayToolProvider(serverName)) {
             capabilities.putObject("tools");
         }
-        if (registry.hasResourceProvider(serverName)) {
+        if (registry.hasGatewayResourceProvider(serverName)) {
             capabilities.putObject("resources");
         }
         result.set("capabilities", capabilities);
@@ -154,7 +154,7 @@ public class McpSseServerController {
         ObjectNode result = objectMapper.createObjectNode();
         ArrayNode tools = objectMapper.createArrayNode();
 
-        registry.get(serverName).ifPresent(provider -> {
+        registry.getForGateway(serverName).ifPresent(provider -> {
             for (McpToolDefinition tool : provider.getTools()) {
                 ObjectNode toolNode = objectMapper.createObjectNode();
                 toolNode.put("name", tool.name());
@@ -173,7 +173,7 @@ public class McpSseServerController {
     }
 
     private JsonNode handleToolsCall(String serverName, JsonNode params, Map<String, String> headers) {
-        Optional<McpToolProvider> providerOpt = registry.get(serverName);
+        Optional<McpToolProvider> providerOpt = registry.getForGateway(serverName);
         if (providerOpt.isEmpty()) {
             throw new UnsupportedOperationException("No tool provider for server: " + serverName);
         }
@@ -224,7 +224,7 @@ public class McpSseServerController {
         ObjectNode result = objectMapper.createObjectNode();
         ArrayNode resources = objectMapper.createArrayNode();
 
-        registry.getResourceProvider(serverName).ifPresent(provider -> {
+        registry.getResourceProviderForGateway(serverName).ifPresent(provider -> {
             for (McpResourceDefinition res : provider.getResources()) {
                 ObjectNode resNode = objectMapper.createObjectNode();
                 resNode.put("uri", res.uri());
@@ -242,7 +242,7 @@ public class McpSseServerController {
     }
 
     private JsonNode handleResourcesRead(String serverName, JsonNode params, Map<String, String> headers) {
-        Optional<McpResourceProvider> providerOpt = registry.getResourceProvider(serverName);
+        Optional<McpResourceProvider> providerOpt = registry.getResourceProviderForGateway(serverName);
         if (providerOpt.isEmpty()) {
             throw new UnsupportedOperationException("No resource provider for server: " + serverName);
         }

@@ -25,6 +25,12 @@ class InProcessSseMcpServer implements Closeable {
 
     final HttpServer server
     final List<String> calledTools = new CopyOnWriteArrayList<>()
+    /** Authorization header of every request, as "GET &lt;value&gt;" / "POST &lt;value&gt;" ("none" when absent). */
+    final List<String> authorizationHeaders = new CopyOnWriteArrayList<>()
+    /** When set, sent as the endpoint event's data instead of the local /message url. */
+    volatile String endpointOverride
+    /** When true, tools/list also returns malformed entries (no name, blank name, non-string name). */
+    volatile boolean malformedTools
     private final Map<Integer, OutputStream> streams = new java.util.concurrent.ConcurrentHashMap<>()
     private final CountDownLatch stopped = new CountDownLatch(1)
     private final AtomicInteger sessions = new AtomicInteger()
@@ -44,7 +50,12 @@ class InProcessSseMcpServer implements Closeable {
 
     String getSseUrl() { "http://127.0.0.1:${port}/sse" }
 
+    private void recordAuth(HttpExchange ex) {
+        authorizationHeaders.add(ex.requestMethod + " " + (ex.requestHeaders.getFirst("Authorization") ?: "none"))
+    }
+
     private void handleSse(HttpExchange ex) {
+        recordAuth(ex)
         ex.responseHeaders.add("Content-Type", "text/event-stream")
         ex.responseHeaders.add("Cache-Control", "no-cache")
         ex.sendResponseHeaders(200, 0)
@@ -52,7 +63,8 @@ class InProcessSseMcpServer implements Closeable {
         int session = sessions.incrementAndGet()
         streams.put(session, out)
         synchronized (out) {
-            out.write("event:endpoint\ndata:/message?sessionId=${session}\n\n".getBytes(StandardCharsets.UTF_8))
+            String endpoint = endpointOverride ?: "/message?sessionId=${session}"
+            out.write("event:endpoint\ndata:${endpoint}\n\n".getBytes(StandardCharsets.UTF_8))
             out.flush()
         }
         try {
@@ -63,6 +75,7 @@ class InProcessSseMcpServer implements Closeable {
     }
 
     private void handleMessage(HttpExchange ex) {
+        recordAuth(ex)
         int session = Integer.parseInt(ex.requestURI.query.replaceFirst(/.*sessionId=(\d+).*/, '$1'))
         JsonNode req = MAPPER.readTree(ex.requestBody.readAllBytes())
         ex.sendResponseHeaders(202, -1)
@@ -86,6 +99,10 @@ class InProcessSseMcpServer implements Closeable {
                         [name: "add", description: "Add two numbers",
                          inputSchema: [type: "object", properties: [a: [type: "number"], b: [type: "number"]]]]
                 ]]
+                if (malformedTools) {
+                    result.tools.addAll([[description: "no name at all"], [name: "  ", description: "blank"],
+                                         [name: 42, description: "numeric name"], "not-an-object"])
+                }
                 break
             case "tools/call":
                 def name = req.get("params").get("name").asText()

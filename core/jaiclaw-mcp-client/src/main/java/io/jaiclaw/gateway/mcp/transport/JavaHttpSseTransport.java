@@ -17,8 +17,19 @@ import java.util.concurrent.Executors;
 public class JavaHttpSseTransport implements SseHttpTransport {
 
     private final HttpClient httpClient;
+    private final String authToken;
 
     public JavaHttpSseTransport(String serverName) {
+        this(serverName, null);
+    }
+
+    /**
+     * @param serverName used to name the transport's threads
+     * @param authToken  sent as {@code Authorization: Bearer <token>} on the SSE GET and
+     *                   every POST; null/blank = no header
+     */
+    public JavaHttpSseTransport(String serverName, String authToken) {
+        this.authToken = authToken;
         this.httpClient = ProxyAwareHttpClientFactory.newBuilder()
                 .executor(Executors.newCachedThreadPool(r -> {
                     Thread t = new Thread(r, "mcp-http-" + serverName);
@@ -30,11 +41,11 @@ public class JavaHttpSseTransport implements SseHttpTransport {
 
     @Override
     public InputStream connectSseStream(String url) throws Exception {
-        HttpRequest request = HttpRequest.newBuilder()
+        HttpRequest.Builder builder = HttpRequest.newBuilder()
                 .uri(URI.create(url))
                 .header("Accept", "text/event-stream")
-                .GET()
-                .build();
+                .GET();
+        HttpRequest request = withAuth(builder).build();
 
         HttpResponse<InputStream> response = httpClient.send(request,
                 HttpResponse.BodyHandlers.ofInputStream());
@@ -44,15 +55,22 @@ public class JavaHttpSseTransport implements SseHttpTransport {
 
     @Override
     public int postJsonRpc(String url, String json) throws Exception {
-        HttpRequest request = HttpRequest.newBuilder()
+        HttpRequest.Builder builder = HttpRequest.newBuilder()
                 .uri(URI.create(url))
                 .header("Content-Type", "application/json")
-                .POST(HttpRequest.BodyPublishers.ofString(json))
-                .build();
+                .POST(HttpRequest.BodyPublishers.ofString(json));
+        HttpRequest request = withAuth(builder).build();
 
         HttpResponse<String> response = httpClient.send(request,
                 HttpResponse.BodyHandlers.ofString());
 
         return response.statusCode();
+    }
+
+    private HttpRequest.Builder withAuth(HttpRequest.Builder builder) {
+        if (authToken != null && !authToken.isBlank()) {
+            builder.header("Authorization", "Bearer " + authToken);
+        }
+        return builder;
     }
 }

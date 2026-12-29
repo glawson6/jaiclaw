@@ -4,6 +4,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.core.io.buffer.DataBuffer;
 import org.springframework.core.io.buffer.DataBufferUtils;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.client.reactive.ReactorClientHttpConnector;
@@ -45,8 +46,18 @@ public class WebClientSseTransport implements SseHttpTransport {
     private final ConnectionProvider sseConnectionProvider;
     private final ConnectionProvider postConnectionProvider;
     private final LoopResources postLoopResources;
+    private final String authToken;
 
     public WebClientSseTransport() {
+        this(null);
+    }
+
+    /**
+     * @param authToken sent as {@code Authorization: Bearer <token>} on the SSE GET and
+     *                  every POST; null/blank = no header
+     */
+    public WebClientSseTransport(String authToken) {
+        this.authToken = authToken;
         // SSE stream: dedicated connection pool
         this.sseConnectionProvider = ConnectionProvider.builder("mcp-sse")
                 .maxConnections(4)
@@ -84,6 +95,7 @@ public class WebClientSseTransport implements SseHttpTransport {
         sseClient.get()
                 .uri(url)
                 .accept(MediaType.TEXT_EVENT_STREAM)
+                .headers(this::applyAuth)
                 .exchangeToFlux(response -> {
                     log.debug("SSE connection established, status: {}", response.statusCode());
                     return response.bodyToFlux(DataBuffer.class);
@@ -139,6 +151,7 @@ public class WebClientSseTransport implements SseHttpTransport {
         ResponseEntity<Void> response = postClient.post()
                 .uri(url)
                 .contentType(MediaType.APPLICATION_JSON)
+                .headers(this::applyAuth)
                 .bodyValue(json)
                 .retrieve()
                 .toBodilessEntity()
@@ -146,6 +159,12 @@ public class WebClientSseTransport implements SseHttpTransport {
                 .get(30, TimeUnit.SECONDS);
 
         return response.getStatusCode().value();
+    }
+
+    private void applyAuth(HttpHeaders headers) {
+        if (authToken != null && !authToken.isBlank()) {
+            headers.setBearerAuth(authToken);
+        }
     }
 
     @Override

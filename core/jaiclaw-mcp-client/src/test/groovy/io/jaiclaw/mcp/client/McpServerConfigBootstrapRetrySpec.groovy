@@ -29,7 +29,7 @@ class McpServerConfigBootstrapRetrySpec extends Specification {
 
     static McpServerEntry sse(String url = "http://localhost:1/sse", Map opts = [:]) {
         new McpServerEntry("d", "sse", null, null, url, null, opts.enabled == null ? true : opts.enabled,
-                opts.prefix as String, null, true, null)
+                opts.prefix as String, ["*"], true, null, null, null)
     }
 
     static McpToolProvider provider(String name, List<String> tools) {

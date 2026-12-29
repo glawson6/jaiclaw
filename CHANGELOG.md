@@ -34,6 +34,44 @@ OAuth scopes; the A2A / checkpoint scope in `docs/issues/IMPLEMENTATION-PLAN-1.3
 - Pipeline Studio frontend: jsdom 25 → 31 and lockfile fixes for cross-spawn and
   ws (dev and test tooling only; nothing in the shipped bundle). `npm audit` is 0.
 
+MCP client hardening (`jaiclaw-mcp-client`, `jaiclaw-gateway`, `jaiclaw-config`). See
+`docs/user/features/mcp.md` § *Using remote MCP tools from the agent*.
+
+- **Behaviour change — flat `jaiclaw.mcp-servers.<name>` entries now connect at startup.**
+  Before, only the nested `jaiclaw.mcp-servers.servers.<name>` form was bound; the flat form
+  used by every example and doc was silently ignored. Review those entries before upgrading.
+- **Behaviour change — client-connected servers are no longer reachable through
+  `/mcp/{server}`** (REST and the hosted SSE/JSON-RPC routes) unless the entry sets the new
+  `expose-via-gateway: true` (default `false`). A hidden server answers 404 exactly like an
+  unknown one and is left out of `GET /mcp`. Locally hosted `McpToolProvider` beans are unaffected.
+- **The `tools` allow-list is required and enforced at the provider layer.** An empty list now
+  exposes nothing (it used to mean "all tools"); `tools: ["*"]` is the explicit opt-in to every
+  tool. The agent bridge and the gateway both see — and can call — only allowed tools. An exposed
+  server with no `tools` logs one WARN.
+- **Remote tool names are validated** against `^[A-Za-z0-9_-]{1,64}$` (remote and prefixed local
+  name); invalid ones are skipped with a WARN. A `tools/list` entry with no or a blank name is
+  skipped instead of failing the whole connection (it threw an NPE in the HTTP, SSE and stdio
+  providers).
+- **Remote tool descriptions are sanitised** before reaching the model: Unicode format
+  characters (zero-width, bidi), the TAG block U+E0000–U+E007F and control characters other than
+  `\n`/`\t` are stripped; the text is capped at 1024 characters.
+- **Changed tool definitions are flagged.** Bridged tools are fingerprinted (SHA-256 of name,
+  description, input schema); a reconnect that changes an already-bridged tool logs a WARN.
+- **Default `jaiclaw.mcp-client.default-tool-profiles` is now `[coding]`** (was
+  `[coding, messaging]`), and `RemoteMcpToolCallback.DEFAULT_PROFILES` likewise.
+- **Per-tenant access to bridged tools.** New `tenants` list on `McpServerEntry`: in
+  `jaiclaw.tenant.mode=multi`, a bridged tool runs only for listed tenants (`["*"]` = all);
+  others get "not available for this tenant". An exposed server with no `tenants` in multi mode
+  logs a WARN. Ignored in single-tenant mode. The check uses `TenantGuard`.
+- **SSE transport sends `auth-token`** as `Authorization: Bearer` on the stream `GET` and every
+  `POST` (WebClient and `java.net.http`; it was dropped before), and **refuses a cross-origin POST
+  endpoint** — the endpoint the server announces must match the configured url's scheme, host
+  and port.
+- **Less sensitive data in logs and tool results.** `Mcp-Session-Id` is logged at DEBUG (was
+  INFO); HTTP error logs carry the status and at most 512 chars of body, no headers; raw SSE lines
+  and payloads are logged only at TRACE; a local exception in a bridged tool reaches the model as
+  `remote MCP tool '<name>' failed` (the cause is logged at WARN) instead of `e.getMessage()`.
+
 ### Fixed
 
 - **An empty user message no longer breaks the session.** `AgentRuntime.run()` and
