@@ -1,5 +1,7 @@
 jaiclaw:
   security:
+    # mode=none = no authentication; local use only (refused when
+    # jaiclaw.security.production=true). Non-web app: no HTTP endpoints.
     mode: none
   identity:
     name: SkillCreator

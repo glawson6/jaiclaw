@@ -76,6 +76,7 @@ AI_PROVIDER=minimax MINIMAX_ENABLED=true MINIMAX_API_KEY=your-key ../../mvnw spr
 ```bash
 # Report an incident
 curl -X POST http://localhost:8080/api/chat \
+  -H "X-API-Key: $(cat ~/.jaiclaw/api-key)" \
   -H "Content-Type: application/json" \
   -d '{"content": "The user-service is reporting high error rates and timeouts. Investigate and fix."}'
 

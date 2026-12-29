@@ -48,39 +48,66 @@ public record ToolsProperties(
         public static final WebToolsProperties DEFAULT = new WebToolsProperties(true, true, true);
     }
 
+    /**
+     * {@code jaiclaw.tools.exec.*}.
+     *
+     * @param allowShellSyntax {@code jaiclaw.tools.exec.allow-shell-syntax} (default
+     *                         {@code false} since 1.5.0). When false, {@code shell_exec}
+     *                         splits the command into arguments and runs the program
+     *                         directly — no pipes, redirects, chaining, substitution,
+     *                         expansion or globbing. When true it runs the command
+     *                         through {@code sh -c} (the 1.4.x behaviour).
+     */
     public record ExecToolProperties(
             String host,
             String policy,
             List<String> allowedCommands,
             List<String> blockedPatterns,
             int maxTimeout,
-            KubectlPolicyProperties kubectl
+            KubectlPolicyProperties kubectl,
+            boolean allowShellSyntax
     ) {
         public ExecToolProperties {
+            // Setting any single jaiclaw.tools.exec.* key makes the binder build this
+            // record from that key alone, so every other field must default here —
+            // a null policy or a zero timeout would otherwise reach the exec tools.
+            if (host == null || host.isBlank()) host = "sandbox";
+            if (policy == null || policy.isBlank()) policy = "deny-dangerous";
             if (allowedCommands == null) allowedCommands = List.of();
-            if (blockedPatterns == null) blockedPatterns = List.of();
+            if (blockedPatterns == null) blockedPatterns = List.of("rm -rf /", "mkfs", "> /dev/sd");
+            if (maxTimeout <= 0) maxTimeout = 300;
             if (kubectl == null) kubectl = KubectlPolicyProperties.DEFAULT;
         }
 
         public static final ExecToolProperties DEFAULT = new ExecToolProperties(
                 "sandbox", "deny-dangerous", List.of(),
                 List.of("rm -rf /", "mkfs", "> /dev/sd"), 300,
-                KubectlPolicyProperties.DEFAULT
+                KubectlPolicyProperties.DEFAULT, false
         );
     }
 
+    /**
+     * {@code jaiclaw.tools.exec.kubectl.*}.
+     *
+     * @param policy {@code read-only} (default since 1.5.0 — get, describe, logs, top,
+     *               explain, api-resources, api-versions, version, and
+     *               {@code config current-context|get-contexts|get-clusters|view}),
+     *               {@code allowlist} (only {@code allowed-verbs}), or
+     *               {@code unrestricted} (any verb; the 1.4.x default, now opt-in)
+     */
     public record KubectlPolicyProperties(
             String policy,
             List<String> allowedVerbs,
             List<String> blockedVerbs
     ) {
         public KubectlPolicyProperties {
+            if (policy == null || policy.isBlank()) policy = "read-only";
             if (allowedVerbs == null) allowedVerbs = List.of();
             if (blockedVerbs == null) blockedVerbs = List.of();
         }
 
         public static final KubectlPolicyProperties DEFAULT = new KubectlPolicyProperties(
-                "unrestricted", List.of(), List.of()
+                "read-only", List.of(), List.of()
         );
     }
 

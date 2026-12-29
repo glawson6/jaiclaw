@@ -14,8 +14,14 @@ public final class ApplicationYmlGenerator {
         var sb = new StringBuilder();
 
         // Server
+        boolean securityNone = "none".equals(manifest.security().mode());
         sb.append("server:\n");
-        sb.append("  port: ${GATEWAY_PORT:").append(manifest.server().port()).append("}\n\n");
+        sb.append("  port: ${GATEWAY_PORT:").append(manifest.server().port()).append("}\n");
+        if (securityNone) {
+            // jaiclaw-security refuses mode=none on a non-loopback bind.
+            sb.append("  address: ${SERVER_ADDRESS:127.0.0.1}\n");
+        }
+        sb.append("\n");
 
         // JaiClaw config
         sb.append("jaiclaw:\n");
@@ -28,13 +34,26 @@ public final class ApplicationYmlGenerator {
             sb.append("    allow-bundled: [").append(String.join(", ", manifest.skills().allowBundled())).append("]\n");
         }
 
-        // Security
-        if (!"none".equals(manifest.security().mode())) {
-            sb.append("  security:\n");
+        // Security. Since 1.5.0 the starter always carries jaiclaw-security, so an
+        // omitted block means api-key mode — mode=none must be written out.
+        sb.append("  security:\n");
+        if (securityNone) {
+            sb.append("    # none = no authentication: local demos only (loopback bind; refused\n");
+            sb.append("    # when jaiclaw.security.production=true).\n");
+            sb.append("    mode: none\n");
+        } else {
             sb.append("    mode: ${JAICLAW_SECURITY_MODE:").append(manifest.security().mode()).append("}\n");
             if ("api-key".equals(manifest.security().mode())) {
                 sb.append("    api-key: ${JAICLAW_API_KEY:}\n");
             }
+        }
+        // Requests that carry no authenticated profile get default-tool-profile
+        // (MINIMAL since 1.5.0), which bounds the agent's own profile. Match the
+        // agent's declared profile so the scaffolded tools stay reachable.
+        String agentProfile = manifest.agent().toolsProfile();
+        if (agentProfile != null && !agentProfile.isBlank() && !"minimal".equalsIgnoreCase(agentProfile)) {
+            sb.append("    default-tool-profile: ${JAICLAW_DEFAULT_TOOL_PROFILE:")
+                    .append(agentProfile.toUpperCase()).append("}\n");
         }
 
         // Identity

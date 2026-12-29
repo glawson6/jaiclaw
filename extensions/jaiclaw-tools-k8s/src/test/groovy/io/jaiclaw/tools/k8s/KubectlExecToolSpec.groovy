@@ -35,4 +35,26 @@ class KubectlExecToolSpec extends Specification {
         tool.definition().description().contains("delete")
         tool.definition().description().contains("apply")
     }
+
+    def "default policy is read-only — mutating verbs are refused before anything runs"() {
+        when:
+        def result = tool.execute(["command": "kubectl delete namespace demo"], context)
+
+        then:
+        result instanceof ToolResult.Error
+        (result as ToolResult.Error).message().contains("read-only")
+    }
+
+    def "shell syntax is refused even in unrestricted mode"() {
+        given:
+        def unrestricted = new KubectlExecTool(
+                new io.jaiclaw.tools.exec.KubectlPolicyConfig("unrestricted", [], []))
+
+        when:
+        def result = unrestricted.execute(["command": "kubectl get pods; echo second"], context)
+
+        then:
+        result instanceof ToolResult.Error
+        (result as ToolResult.Error).message().contains("shell syntax")
+    }
 }

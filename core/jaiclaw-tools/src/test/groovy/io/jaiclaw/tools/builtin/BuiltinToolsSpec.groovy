@@ -5,6 +5,7 @@ import io.jaiclaw.core.tool.ToolProfile
 import io.jaiclaw.core.tool.ToolResult
 import io.jaiclaw.tools.ToolCatalog
 import io.jaiclaw.tools.ToolRegistry
+import io.jaiclaw.tools.exec.ExecPolicyConfig
 import spock.lang.Specification
 import spock.lang.TempDir
 
@@ -165,6 +166,18 @@ class BuiltinToolsSpec extends Specification {
     def "ShellExecTool returns error for failing command"() {
         given:
         def tool = new ShellExecTool()
+
+        when:
+        def result = tool.execute(Map.of("command", "false"), context)
+
+        then:
+        result instanceof ToolResult.Error
+        (result as ToolResult.Error).message().contains("Exit code 1")
+    }
+
+    def "ShellExecTool with allow-shell-syntax runs through sh -c"() {
+        given:
+        def tool = new ShellExecTool(ExecPolicyConfig.DEFAULT.withAllowShellSyntax(true))
 
         when:
         def result = tool.execute(Map.of("command", "exit 42"), context)

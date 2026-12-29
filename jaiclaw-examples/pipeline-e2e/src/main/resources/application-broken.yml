@@ -8,6 +8,9 @@
 
 jaiclaw:
   security:
+    # mode=none disables authentication: local demos only. Bound to loopback
+    # (server.address) because jaiclaw-security refuses none on a public bind,
+    # and refused outright when jaiclaw.security.production=true.
     mode: none
   skills:
     allow-bundled: []

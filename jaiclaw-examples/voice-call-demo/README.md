@@ -100,6 +100,7 @@ JAVA_HOME=$HOME/.sdkman/candidates/java/current \
 
 ```bash
 curl -X POST http://localhost:8080/api/chat \
+  -H "X-API-Key: $(cat ~/.jaiclaw/api-key)" \
   -H "Content-Type: application/json" \
   -d '{"content": "Call +15559876543 to remind them about their appointment tomorrow"}'
 ```

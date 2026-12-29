@@ -6,6 +6,20 @@ JaiClaw's default security mode is `api-key`. This guide covers configuring
 multiple keys, binding each to a tenant and role, and the exact status codes
 callers receive.
 
+**Out of the box (1.5.0+).** `jaiclaw-spring-boot-starter` depends on
+`jaiclaw-security`, so every servlet web app built on it starts in `api-key`
+mode. With no key configured, a key is generated on first start, written to
+`jaiclaw.security.api-key-file` (default `~/.jaiclaw/api-key`, owner-only
+permissions where the file system supports it), and its masked form and file
+path are logged at INFO. Send it as `X-API-Key: $(cat ~/.jaiclaw/api-key)`; set
+`jaiclaw.security.api-key` or `api-keys[]` to choose your own. Non-web apps (the
+shell, the CLI, batch pipelines) install no filter chain.
+
+`mode: none` keeps working when set explicitly — for local demos only. It logs
+a WARN banner, refuses a non-loopback bind unless
+`jaiclaw.security.allow-none-on-public-bind=true`, and refuses to start at all
+when `jaiclaw.security.production=true`.
+
 ---
 
 ## 1. The model: one key, one tenant, one role
@@ -148,7 +162,7 @@ GET /actuator/jaiclaw-api-keys
 {
   "mode": "api-key",
   "count": 3,
-  "defaultToolProfile": "FULL",
+  "defaultToolProfile": "MINIMAL",
   "keys": [
     {"name": "acme-admin", "tenantId": "acme", "role": "jaiclaw.admin", "source": "config"}
   ]
@@ -170,16 +184,20 @@ Requests that carry no authenticated tool profile fall back to
 ```yaml
 jaiclaw:
   security:
-    default-tool-profile: MINIMAL    # the default is still FULL; flips to MINIMAL in 1.5.0
+    default-tool-profile: MINIMAL    # the default since 1.5.0 (FULL through 1.4.x)
 ```
 
-> ⚠️ **This defaults to `FULL` through 1.4.0 and becomes `MINIMAL` in 1.5.0.**
-> `FULL` means api-key callers without a role mapping and every
-> channel-originated message reach the complete tool surface — shell,
-> filesystem, browser. `MINIMAL` (`file_read`, `web_search`, `web_fetch`,
-> `tool_search`, ASCII rendering, `glob`/`grep`, read-only task and wiki tools)
-> is usable since 1.3.0. Set it explicitly, and map roles to profiles under
-> `jaiclaw.security.role-mapping.role-to-profile` for the keys that need more.
+> **`MINIMAL` by default since 1.5.0.** Through 1.4.x this was `FULL`, which
+> gave api-key callers and every channel-originated message the complete tool
+> surface — shell, filesystem, browser. `MINIMAL` (`file_read`, `web_search`,
+> `web_fetch`, `tool_search`, ASCII rendering, `glob`/`grep`, read-only task and
+> wiki tools) is the working set. The request profile bounds the agent's own
+> tool policy (`jaiclaw.agent.agents.<id>.tools.profile`) — an agent configured
+> `full` still sees only `MINIMAL` tools on an api-key request. API keys carry no
+> profile of their own, so a deployment whose api-key traffic needs custom
+> (`FULL`-tagged) tools must tag those tools with `MINIMAL` or set
+> `default-tool-profile: FULL` explicitly, which logs a WARN at startup. JWT and
+> OIDC callers get the profile their role / scope maps to.
 
 The `/webhook/**` path is independently clamped to `WEBHOOK_SAFE` regardless of
 this setting, because it is `permitAll` and its payload is attacker-controlled.

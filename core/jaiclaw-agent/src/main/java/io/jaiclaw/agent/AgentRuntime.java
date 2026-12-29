@@ -368,11 +368,11 @@ public class AgentRuntime {
 
         if (context.tenantConfig() != null && tenantRuntimeFactory != null) {
             TenantAgentExecutionContext tenantCtx = tenantRuntimeFactory.createContext(context.tenantConfig());
-            jaiclawTools = tenantCtx.resolvedTools();
+            jaiclawTools = narrowToRequestProfile(tenantCtx.resolvedTools(), context);
             systemPrompt = tenantCtx.resolvedSystemPrompt();
             effectiveClientBuilder = tenantCtx.chatClientBuilder();
         } else {
-            jaiclawTools = resolveToolsForSingleton();
+            jaiclawTools = narrowToRequestProfile(resolveToolsForSingleton(), context);
             systemPrompt = buildSystemPrompt(jaiclawTools, context);
             effectiveClientBuilder = chatClientBuilder;
         }
@@ -505,7 +505,7 @@ public class AgentRuntime {
 
         if (context.tenantConfig() != null && tenantRuntimeFactory != null) {
             TenantAgentExecutionContext tenantCtx = tenantRuntimeFactory.createContext(context.tenantConfig());
-            jaiclawTools = tenantCtx.resolvedTools();
+            jaiclawTools = narrowToRequestProfile(tenantCtx.resolvedTools(), context);
             systemPrompt = tenantCtx.resolvedSystemPrompt();
             effectiveClientBuilder = tenantCtx.chatClientBuilder();
             effectiveChatModel = tenantCtx.chatModel();
@@ -513,7 +513,7 @@ public class AgentRuntime {
                     ? context.tenantConfig().toolLoop().toConfig()
                     : toolLoopConfig;
         } else {
-            jaiclawTools = resolveToolsForSingleton();
+            jaiclawTools = narrowToRequestProfile(resolveToolsForSingleton(), context);
             systemPrompt = buildSystemPrompt(jaiclawTools, context);
             effectiveClientBuilder = chatClientBuilder;
             effectiveChatModel = chatModel;
@@ -670,7 +670,7 @@ public class AgentRuntime {
             TenantAgentExecutionContext tenantCtx = tenantRuntimeFactory.createContext(context.tenantConfig());
             return tenantCtx.resolvedSystemPrompt();
         }
-        return buildSystemPrompt(resolveToolsForSingleton(), context);
+        return buildSystemPrompt(narrowToRequestProfile(resolveToolsForSingleton(), context), context);
     }
 
     private AgentLoopDelegateContext buildDelegateContext(AgentRuntimeContext context, String systemPrompt) {
@@ -715,6 +715,35 @@ public class AgentRuntime {
         // Fall through to base enum profile
         ToolProfile profile = resolveProfile(profileName);
         return toolRegistry.resolveForPolicy(profile, defaultToolPolicy.allow(), defaultToolPolicy.deny());
+    }
+
+    /**
+     * Clamps the agent's configured tool set to the request's tool profile.
+     *
+     * <p>The agent policy ({@code jaiclaw.agent.agents.<id>.tools.*}) says which
+     * tools the agent <em>may</em> have; {@link AgentRuntimeContext#toolProfile()}
+     * says what the caller is authorized for — the JWT/OIDC role mapping, the
+     * webhook {@code WEBHOOK_SAFE} clamp, or {@code jaiclaw.security.default-tool-profile}
+     * when nothing authenticated set one. The effective set is the intersection;
+     * {@code FULL} (or a null profile) leaves the agent's set unchanged.
+     *
+     * <p>Without this the request profile was carried but never applied, so the
+     * default profile, role mapping and webhook clamp did not limit what the model
+     * was offered (SEV-003).
+     */
+    static List<ToolCallback> narrowToRequestProfile(List<ToolCallback> tools, AgentRuntimeContext context) {
+        ToolProfile requestProfile = context != null ? context.toolProfile() : null;
+        if (tools == null || tools.isEmpty() || requestProfile == null || requestProfile == ToolProfile.FULL) {
+            return tools;
+        }
+        List<ToolCallback> narrowed = tools.stream()
+                .filter(t -> t.definition().isAvailableIn(requestProfile))
+                .toList();
+        if (narrowed.size() != tools.size() && log.isDebugEnabled()) {
+            log.debug("Request tool profile {} narrowed agent tools {} -> {} for session {}",
+                    requestProfile, tools.size(), narrowed.size(), context.sessionKey());
+        }
+        return narrowed;
     }
 
     private static ToolProfile resolveProfile(String profileName) {

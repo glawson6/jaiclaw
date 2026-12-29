@@ -1,4 +1,5 @@
 server:
+  address: ${SERVER_ADDRESS:127.0.0.1}   # see jaiclaw.security.mode below
   port: ${SERVER_PORT:8200}
 
 management:
@@ -10,6 +11,9 @@ management:
 jaiclaw:
   # Disable auth so the e2e skill can hit endpoints without an API key.
   security:
+    # mode=none disables authentication: local demos only. Bound to loopback
+    # (server.address) because jaiclaw-security refuses none on a public bind,
+    # and refused outright when jaiclaw.security.production=true.
     mode: none
   # Mandated by CLAUDE.md examples rule — empty whitelist keeps prompt
   # tokens minimal even though this example doesn't drive an LLM agent.

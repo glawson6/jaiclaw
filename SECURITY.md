@@ -113,10 +113,12 @@ Several security knobs are **opt-in** by design:
 
 - **`jaiclaw.security.default-tool-profile`** — the profile applied when no
   authenticated tool profile is present (api-key callers whose key has no role
-  mapping, `mode=none`, channel-originated messages). **Defaults to `FULL`**,
-  which is fail-*open*: those callers reach the complete tool surface. The flip
-  to `MINIMAL` was built for 1.4.0 and held back; **it lands in 1.5.0**. Set it
-  explicitly now (see "Known weak defaults" below).
+  mapping, `mode=none`, channel-originated messages, pipeline and Camel agent
+  stages). **Defaults to `MINIMAL` since 1.5.0** (it was the fail-open `FULL`
+  from 1.2.0 through 1.4.x). Since 1.5.0 the request profile also actually
+  bounds the tools the agent is offered: the effective set is the agent's
+  configured tools intersected with the request profile. Set it to `FULL`
+  explicitly only for a deployment that needs it; a WARN at startup says so.
 - **`jaiclaw.security.api-keys[]`** — replaces the single shared key. Each key
   binds to exactly one tenant and one role, so revoking a capability is
   deleting one key and a leaked key exposes one (tenant, role) pair. The
@@ -138,18 +140,36 @@ See [`docs/user/API-KEY-AUTHENTICATION.md`](docs/user/API-KEY-AUTHENTICATION.md)
 
 Stated plainly so operators can decide rather than discover:
 
-- **`default-tool-profile` is `FULL`** — still, in 1.4.0. The 1.2.0 notes said
-  1.3.0, the 1.3.0 notes said 1.4.0; the flip to `MINIMAL` was implemented and
-  verified for 1.4.0 and then **held back so 1.4.0 is additive** (the skill
-  scanner and the dependency refresh carry no migration). **It lands in 1.5.0.**
-  Why it took this long: before 1.3.0 retagged the read-only tools,
+- ~~**`default-tool-profile` is `FULL`**~~ — **fixed in 1.5.0**: the default is
+  `MINIMAL`. The flip was promised for 1.3.0, built for 1.4.0 and held back so
+  1.4.0 stayed additive. Before 1.3.0 retagged the read-only tools,
   `ToolDefinition`'s convenience constructors defaulted every tool to
   `Set.of(FULL)`, so `MINIMAL` would have removed 7 of the 8 default built-ins.
-  Since 1.3.0 `MINIMAL` grants a usable working set (`file_read`, `web_search`,
-  `web_fetch`, `tool_search`, ASCII rendering, `glob`/`grep`, read-only task and
-  wiki tools) and `WEBHOOK_SAFE` grants what its documentation always claimed.
-  **Set it explicitly now** — the startup warning fires only while the value is
-  unset, so a deliberate choice silences it.
+  `MINIMAL` grants a usable working set (`file_read`, `web_search`, `web_fetch`,
+  `tool_search`, ASCII rendering, `glob`/`grep`, read-only task and wiki tools)
+  and `WEBHOOK_SAFE` grants what its documentation always claimed. Custom tools
+  built with the 4-argument `ToolDefinition` constructor are `FULL`-only, so an
+  app whose gateway traffic needs them must tag them with the profiles they
+  belong to, or set `default-tool-profile: FULL` (the shipped examples that need
+  their tools do the latter).
+- ~~**`shell_exec` runs `sh -c`**~~ — **fixed in 1.5.0**: the command is split
+  into an argument list and executed directly; pipes, redirects, chaining,
+  substitution, expansion, globbing and `sh -c '...'` are refused with a tool
+  error. `jaiclaw.tools.exec.allow-shell-syntax=true` restores `sh -c` (the
+  exec policy still applies, and a startup WARN names the setting).
+- ~~**`kubectl_exec` is `unrestricted`**~~ — **fixed in 1.5.0**:
+  `jaiclaw.tools.exec.kubectl.policy` defaults to `read-only` (`get`,
+  `describe`, `logs`, `top`, `explain`, `api-resources`, `api-versions`,
+  `version`, `config current-context|get-contexts|get-clusters|view` without
+  `--raw`/`--flatten`), kubectl is executed without a shell, and shell syntax is
+  refused in every policy. `unrestricted` is an explicit opt-in with a startup WARN.
+- ~~**The starter ships without authentication**~~ — **fixed in 1.5.0**:
+  `jaiclaw-spring-boot-starter` depends on `jaiclaw-security`, so every servlet
+  app built on it runs in `api-key` mode unless configured otherwise (a key is
+  generated into `~/.jaiclaw/api-key` when none is configured). `mode: none`
+  still works when set explicitly, logs a WARN banner, is refused on a
+  non-loopback bind without `allow-none-on-public-bind`, and is refused outright
+  when `jaiclaw.security.production=true`.
 - **Actuator endpoints perform no authorization of their own**, with one
   exception. `/actuator/jaiclaw-estop` is state-mutating and can pause every
   agent in the deployment, so as of 1.3.0 it is **off by default**

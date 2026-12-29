@@ -177,7 +177,18 @@ relevant.
 ```
 
 `FULL` is the catch-all — a `FULL`-profile agent sees every tool
-regardless of its own profile tags. Anything else is filtered. The
+regardless of its own profile tags. Anything else is filtered.
+
+Two profiles apply to every run (1.5.0+): the agent's configured profile
+(`jaiclaw.agent.agents.<id>.tools.profile`) and the **request** profile — the
+caller's JWT/OIDC role or scope mapping, `WEBHOOK_SAFE` on `/webhook/**`, or
+`jaiclaw.security.default-tool-profile` (default `MINIMAL`) when nothing
+authenticated set one. The tool must pass both. A tool tagged only `FULL`
+(which is what `.profiles(...)` omitted, and the 4-argument
+`ToolDefinition` constructor, give you) is therefore invisible to api-key and
+channel traffic unless the deployment sets `default-tool-profile: FULL`. Tag a
+read-only tool with `MINIMAL` (and `WEBHOOK_SAFE` if it is safe for
+unauthenticated webhook input) so it works under the default. The
 audit (`CODEBASE-ANALYSIS-2026-06-10.md` §3.2 step 3) tracks a
 typed-parameter binding upgrade for Phase 3 that will also make profile
 selection more ergonomic.

@@ -130,26 +130,27 @@ public class JaiClawGatewayAutoConfiguration {
         svc.setAutoVision(gatewayProperties.autoVision());
         svc.setEmergencyStop(emergencyStopProvider.getIfAvailable(), gatewayProperties.estopMessage());
         // Read via Environment rather than JaiClawSecurityProperties so the gateway
-        // auto-config keeps working when jaiclaw-security is absent. Default FULL
-        // preserves pre-1.2.0 behaviour; becomes MINIMAL in 1.3.0.
-        String configuredProfile = environment.getProperty(
-                "jaiclaw.security.default-tool-profile", "FULL");
+        // auto-config keeps working when jaiclaw-security is absent. The default is
+        // MINIMAL since 1.5.0 (FULL through 1.4.x) — keep it in step with
+        // JaiClawSecurityProperties.DEFAULT_TOOL_PROFILE.
+        String explicitProfile = environment.getProperty("jaiclaw.security.default-tool-profile");
+        boolean explicitlySet = explicitProfile != null && !explicitProfile.isBlank();
+        String configuredProfile = explicitlySet ? explicitProfile.trim() : "MINIMAL";
         try {
-            svc.setDefaultToolProfile(
-                    io.jaiclaw.core.tool.ToolProfile.valueOf(configuredProfile.toUpperCase()));
-            // Warn on the *implicit* FULL only. The old check tested the value,
-            // so an operator who set FULL deliberately could not silence it
-            // despite the message saying they could. It also suppressed the warning
-            // in mode=none, which is the most permissive mode of all and where it
-            // matters most — both inverted here.
-            boolean explicitlySet =
-                    environment.getProperty("jaiclaw.security.default-tool-profile") != null;
-            if ("FULL".equalsIgnoreCase(configuredProfile) && !explicitlySet) {
-                log.warn("jaiclaw.security.default-tool-profile is unset and defaults to FULL — "
+            io.jaiclaw.core.tool.ToolProfile resolved =
+                    io.jaiclaw.core.tool.ToolProfile.valueOf(configuredProfile.toUpperCase());
+            svc.setDefaultToolProfile(resolved);
+            if (!explicitlySet) {
+                log.info("jaiclaw.security.default-tool-profile is unset — applying MINIMAL to "
                         + "requests that carry no authenticated tool profile (api-key mode, "
-                        + "mode=none, and every channel-originated message) receive unrestricted "
-                        + "tool access. Set it explicitly to silence this warning; MINIMAL is "
-                        + "now a usable profile. The default flips to MINIMAL in 1.5.0.");
+                        + "mode=none, and every channel-originated message). Through 1.4.x this "
+                        + "default was FULL; set the property explicitly to choose another profile.");
+            } else if (resolved == io.jaiclaw.core.tool.ToolProfile.FULL) {
+                log.warn("jaiclaw.security.default-tool-profile=FULL — requests that carry no "
+                        + "authenticated tool profile (api-key mode, mode=none, and every "
+                        + "channel-originated message) receive unrestricted tool access, including "
+                        + "shell and file tools. Prefer MINIMAL and grant wider profiles per "
+                        + "API key / token role.");
             }
         } catch (IllegalArgumentException e) {
             throw new IllegalStateException(

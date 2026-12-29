@@ -52,10 +52,23 @@
             <artifactId>jaiclaw-gateway</artifactId>
             <optional>true</optional>
         </dependency>
+        <!--
+          Non-optional since 1.5.0 (SEV-007): every servlet web app built on the
+          starter gets api-key authentication by default instead of running open.
+          JaiClawSecurityAutoConfiguration is @ConditionalOnWebApplication(SERVLET),
+          so non-web apps (shell, CLI, batch) are unaffected. The webmvc starter is
+          excluded so the starter does not turn a non-web app into a web server —
+          web apps already bring their own web stack.
+        -->
         <dependency>
             <groupId>io.jaiclaw</groupId>
             <artifactId>jaiclaw-security</artifactId>
-            <optional>true</optional>
+            <exclusions>
+                <exclusion>
+                    <groupId>org.springframework.boot</groupId>
+                    <artifactId>spring-boot-starter-webmvc</artifactId>
+                </exclusion>
+            </exclusions>
         </dependency>
         <!--
           Default web exception handlers — auto-activate against whichever

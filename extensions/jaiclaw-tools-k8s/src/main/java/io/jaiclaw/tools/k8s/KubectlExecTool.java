@@ -9,11 +9,13 @@ import io.jaiclaw.tools.builtin.AbstractBuiltinTool;
 import io.jaiclaw.tools.exec.CommandPolicy;
 import io.jaiclaw.tools.exec.KubectlPolicyConfig;
 import io.jaiclaw.tools.exec.SafeProcessEnvironment;
+import io.jaiclaw.tools.exec.ShellCommandTokenizer;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import java.io.BufferedReader;
 import java.io.InputStreamReader;
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
@@ -25,6 +27,11 @@ import java.util.concurrent.TimeUnit;
  *
  * <p>The tool description instructs the LLM to prefer built-in k8s_* tools and warn
  * users before running mutating commands.
+ *
+ * <p>Since 1.5.0 the command is parsed into an argument vector and kubectl is executed
+ * directly — never through {@code sh -c} — so the policy check sees exactly what runs.
+ * The default policy is {@code read-only} ({@code jaiclaw.tools.exec.kubectl.policy});
+ * {@code unrestricted} is an explicit opt-in.
  */
 public class KubectlExecTool extends AbstractBuiltinTool {
 
@@ -79,9 +86,11 @@ public class KubectlExecTool extends AbstractBuiltinTool {
             return new ToolResult.Error("Command blocked: " + violation.get());
         }
 
-        log.info("Executing kubectl command: {}", command);
+        // validateKubectl has already tokenized successfully; parse again for the argv.
+        List<String> argv = ((ShellCommandTokenizer.Tokens) ShellCommandTokenizer.tokenize(command.trim())).argv();
+        log.debug("Executing kubectl command: {}", argv);
 
-        ProcessBuilder pb = new ProcessBuilder("sh", "-c", command)
+        ProcessBuilder pb = new ProcessBuilder(argv)
                 .redirectErrorStream(true);
         SafeProcessEnvironment.apply(pb);
 

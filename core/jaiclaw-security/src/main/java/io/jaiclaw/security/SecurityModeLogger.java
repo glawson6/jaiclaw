@@ -36,17 +36,27 @@ public class SecurityModeLogger implements SmartInitializingSingleton {
             log.warn("Security mode: api-key — but no ApiKeyProvider bean found");
             return;
         }
-        log.info("Security mode: api-key — API key: {} (source: {})",
-                apiKeyProvider.getMaskedKey(), apiKeyProvider.getSource());
+        String source = apiKeyProvider.getSource();
+        if ("property".equals(source)) {
+            log.info("Security mode: api-key — API key: {} (source: property)",
+                    apiKeyProvider.getMaskedKey());
+        } else {
+            // Tell the operator where to find the key without printing it.
+            log.info("Security mode: api-key — API key: {} (source: {}, file: {}). Send it as the "
+                            + "X-API-Key header; set jaiclaw.security.api-key (or api-keys[]) to "
+                            + "choose your own.",
+                    apiKeyProvider.getMaskedKey(), source, apiKeyProvider.getKeyFilePath());
+        }
     }
 
     private void logNoneMode() {
         log.warn("");
-        log.warn("╔══════════════════════════════════════════════════════════════╗");
-        log.warn("║  WARNING: Security is DISABLED — all endpoints are public   ║");
-        log.warn("║  Set jaiclaw.security.mode=api-key for API key protection     ║");
-        log.warn("║  Set jaiclaw.security.mode=jwt for JWT authentication         ║");
-        log.warn("╚══════════════════════════════════════════════════════════════╝");
+        log.warn("╔══════════════════════════════════════════════════════════════════╗");
+        log.warn("║  WARNING: jaiclaw.security.mode=none — authentication DISABLED   ║");
+        log.warn("║  Every endpoint (/api, /mcp, actuator) is public. Local demos   ║");
+        log.warn("║  only; refused when jaiclaw.security.production=true.           ║");
+        log.warn("║  Use jaiclaw.security.mode=api-key (the default), jwt or oidc.   ║");
+        log.warn("╚══════════════════════════════════════════════════════════════════╝");
         log.warn("");
     }
 }

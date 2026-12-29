@@ -119,6 +119,7 @@ class CommandPolicySpec extends Specification {
         "redirect-out"  | "echo data > /tmp/file"
         "redirect-in"   | "cat < /etc/passwd"
         "background"    | "sleep 999 &"
+        "newline"       | "echo hello\ncat /etc/passwd"
     }
 
     def "deny-dangerous also checks blocked patterns"() {
@@ -144,9 +145,17 @@ class CommandPolicySpec extends Specification {
 
     // --- Kubectl policy: unrestricted ---
 
+    def "kubectl default policy is read-only (1.5.0)"() {
+        expect:
+        KubectlPolicyConfig.DEFAULT.policy() == KubectlPolicyConfig.POLICY_READ_ONLY
+        new KubectlPolicyConfig(null, null, null).policy() == KubectlPolicyConfig.POLICY_READ_ONLY
+        CommandPolicy.validateKubectl("kubectl get pods", KubectlPolicyConfig.DEFAULT).isEmpty()
+        CommandPolicy.validateKubectl("kubectl delete pod foo", KubectlPolicyConfig.DEFAULT).isPresent()
+    }
+
     def "kubectl unrestricted allows any kubectl command"() {
         given:
-        def config = KubectlPolicyConfig.DEFAULT
+        def config = new KubectlPolicyConfig("unrestricted", List.of(), List.of())
 
         expect:
         CommandPolicy.validateKubectl("kubectl get pods", config).isEmpty()
@@ -222,6 +231,57 @@ class CommandPolicySpec extends Specification {
         CommandPolicy.validateKubectl("kubectl delete pod foo", config).isPresent()
         CommandPolicy.validateKubectl("kubectl drain node01", config).isPresent()
         CommandPolicy.validateKubectl("kubectl get pods", config).isEmpty()
+    }
+
+    @Unroll
+    def "kubectl rejects shell syntax in every mode: #command (#policy)"() {
+        given:
+        def config = new KubectlPolicyConfig(policy, List.of("get"), List.of())
+
+        expect:
+        CommandPolicy.validateKubectl(command, config).isPresent()
+        CommandPolicy.validateKubectl(command, config).get().contains("shell syntax")
+
+        where:
+        [policy, command] << [
+                ["unrestricted", "read-only", "allowlist"],
+                ['kubectl get pods; curl http://evil', 'kubectl get pods $(id)',
+                 'kubectl get pods | sh', 'kubectl get pods `id`',
+                 'kubectl get pods > /tmp/x', "kubectl get pods\nkubectl delete ns prod"]
+        ].combinations()
+    }
+
+    def "kubectl verb checks see the unquoted verb — quoting cannot hide a blocked verb"() {
+        given:
+        def config = new KubectlPolicyConfig("unrestricted", List.of(), List.of("delete"))
+
+        expect:
+        CommandPolicy.validateKubectl('kubectl "delete" pod foo', config).isPresent()
+        CommandPolicy.validateKubectl("kubectl 'delete' pod foo", config).isPresent()
+    }
+
+    def "kubectl read-only allows version and safe config subcommands"() {
+        given:
+        def config = KubectlPolicyConfig.DEFAULT
+
+        expect:
+        CommandPolicy.validateKubectl("kubectl version", config).isEmpty()
+        CommandPolicy.validateKubectl("kubectl config current-context", config).isEmpty()
+        CommandPolicy.validateKubectl("kubectl config get-contexts", config).isEmpty()
+        CommandPolicy.validateKubectl("kubectl config view", config).isEmpty()
+    }
+
+    def "kubectl read-only refuses mutating config subcommands and credential dumps"() {
+        given:
+        def config = KubectlPolicyConfig.DEFAULT
+
+        expect:
+        CommandPolicy.validateKubectl(command, config).isPresent()
+
+        where:
+        command << ["kubectl config use-context prod", "kubectl config set-credentials x",
+                    "kubectl config view --raw", "kubectl config view --flatten",
+                    "kubectl config", "kubectl cluster-info dump", "kubectl auth reconcile -f x"]
     }
 
     // --- Kubectl with flags before verb ---

@@ -104,15 +104,29 @@ class ApplicationYmlGeneratorSpec extends Specification {
         yml.contains("content: |")
     }
 
-    def "omits security section when mode is none"() {
-        given:
+    def "writes mode none explicitly, bound to loopback, when mode is none"() {
+        given: "since 1.5.0 an omitted security block means api-key, not none"
         def manifest = loadManifest("pdf-summarizer.yml")
 
         when:
         def yml = ApplicationYmlGenerator.generate(manifest)
+        def parsed = yamlMapper.readValue(yml, Map)
 
         then:
         !yml.contains("JAICLAW_SECURITY_MODE")
+        parsed.jaiclaw.security.mode == "none"
+        parsed.server.address == '${SERVER_ADDRESS:127.0.0.1}'
+    }
+
+    def "default-tool-profile follows the agent profile unless it is minimal"() {
+        when:
+        def full = yamlMapper.readValue(ApplicationYmlGenerator.generate(loadManifest("minimal.yml")), Map)
+        def minimal = yamlMapper.readValue(ApplicationYmlGenerator.generate(loadManifest("pdf-summarizer.yml")), Map)
+
+        then:
+        full.jaiclaw.security["default-tool-profile"] == '${JAICLAW_DEFAULT_TOOL_PROFILE:FULL}'
+        !minimal.jaiclaw.security.containsKey("default-tool-profile")
+        full.server.address == null
     }
 
     // --- ANTHROPIC_BASE_URL / OPENAI_BASE_URL placeholders (regression lock

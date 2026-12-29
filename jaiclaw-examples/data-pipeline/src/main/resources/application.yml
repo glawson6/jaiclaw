@@ -2,6 +2,10 @@ server:
   port: ${GATEWAY_PORT:8080}
 
 jaiclaw:
+  security:
+    # Since 1.5.0 requests without an authenticated tool profile (api-key callers,
+    # mode=none, channel messages) get MINIMAL. This example's tools are FULL-tagged.
+    default-tool-profile: ${JAICLAW_DEFAULT_TOOL_PROFILE:FULL}
   skills:
     allow-bundled: []
   identity:

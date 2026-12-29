@@ -68,6 +68,12 @@ public class JaiClawToolsAutoConfiguration {
     public ToolRegistry toolRegistry(JaiClawProperties properties) {
         var registry = new ToolRegistry();
         ExecPolicyConfig execPolicyConfig = toExecPolicyConfig(properties.tools().exec());
+        if (execPolicyConfig.allowShellSyntax()) {
+            log.warn("jaiclaw.tools.exec.allow-shell-syntax=true — shell_exec runs commands through "
+                    + "'sh -c' (exec policy '{}'). Pipes, chaining, substitution and expansion are "
+                    + "interpreted by the shell; prefer the default direct execution.",
+                    execPolicyConfig.policy());
+        }
         boolean ssrfProtection = properties.tools().web().ssrfProtection();
         // Seed all built-ins except web_search; web_search is supplied via a
         // separate @ConditionalOnMissingBean(name = "webSearchTool") @Bean so
@@ -157,7 +163,13 @@ public class JaiClawToolsAutoConfiguration {
     @Bean
     @ConditionalOnMissingBean
     public KubectlPolicyConfig kubectlPolicyConfig(JaiClawProperties properties) {
-        return toKubectlPolicyConfig(properties.tools().exec().kubectl());
+        KubectlPolicyConfig config = toKubectlPolicyConfig(properties.tools().exec().kubectl());
+        if (KubectlPolicyConfig.POLICY_UNRESTRICTED.equals(config.policy())) {
+            log.warn("jaiclaw.tools.exec.kubectl.policy=unrestricted — kubectl_exec may run any verb "
+                    + "(delete, apply, exec, ...) with the process's kubeconfig. The default is "
+                    + "read-only since 1.5.0.");
+        }
+        return config;
     }
 
     @Bean
@@ -185,7 +197,8 @@ public class JaiClawToolsAutoConfiguration {
                 props.policy(),
                 props.allowedCommands(),
                 props.blockedPatterns(),
-                props.maxTimeout()
+                props.maxTimeout(),
+                props.allowShellSyntax()
         );
     }
 

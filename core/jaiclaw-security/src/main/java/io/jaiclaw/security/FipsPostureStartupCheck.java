@@ -47,7 +47,7 @@ import java.util.Set;
  *       module. Operator explicitly attests to this.</li>
  * </ul>
  *
- * <p>Wired as a bean by {@code JaiClawSecurityAutoConfiguration}. Bean is
+ * <p>Wired as a bean by {@code JaiClawSecurityPostureAutoConfiguration}. Bean is
  * always constructed; {@link #enforce()} returns early when the flag is
  * off so there's zero runtime cost for adopters not opting in.
  *

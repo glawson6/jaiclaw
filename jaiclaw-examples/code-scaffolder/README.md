@@ -75,11 +75,13 @@ AI_PROVIDER=minimax MINIMAX_ENABLED=true MINIMAX_API_KEY=your-key ../../mvnw spr
 ```bash
 # Generate a Spring Boot API project
 curl -X POST http://localhost:8080/api/chat \
+  -H "X-API-Key: $(cat ~/.jaiclaw/api-key)" \
   -H "Content-Type: application/json" \
   -d '{"content": "Create a Spring Boot REST API project called inventory-service with an Item entity"}'
 
 # List available templates
 curl -X POST http://localhost:8080/api/chat \
+  -H "X-API-Key: $(cat ~/.jaiclaw/api-key)" \
   -H "Content-Type: application/json" \
   -d '{"content": "What project templates are available for Java?"}'
 

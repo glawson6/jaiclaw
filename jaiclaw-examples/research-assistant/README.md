@@ -78,11 +78,13 @@ AI_PROVIDER=minimax MINIMAX_ENABLED=true MINIMAX_API_KEY=your-key ../../mvnw spr
 ```bash
 # Start a research session
 curl -X POST http://localhost:8080/api/chat \
+  -H "X-API-Key: $(cat ~/.jaiclaw/api-key)" \
   -H "Content-Type: application/json" \
   -d '{"content": "Research the current state of quantum computing. Search for sources, read key articles, save your findings, and generate a report."}'
 
 # Ask a follow-up (same session — findings accumulate)
 curl -X POST http://localhost:8080/api/chat \
+  -H "X-API-Key: $(cat ~/.jaiclaw/api-key)" \
   -H "Content-Type: application/json" \
   -d '{"content": "Now research quantum error correction specifically and add those findings to the report."}'
 

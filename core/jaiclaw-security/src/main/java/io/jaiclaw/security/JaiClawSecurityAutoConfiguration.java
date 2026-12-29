@@ -8,6 +8,7 @@ import org.springframework.boot.autoconfigure.AutoConfiguration;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnClass;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnWebApplication;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -39,13 +40,29 @@ import java.util.Set;
  * <ul>
  *   <li>{@code api-key} (default) — auto-generated or explicit API key authentication</li>
  *   <li>{@code jwt} — JWT token authentication with role-based tool filtering</li>
- *   <li>{@code none} — permissive, no authentication (dev only)</li>
+ *   <li>{@code none} — permissive, no authentication (local demos only; refused
+ *       when {@code jaiclaw.security.production=true})</li>
  * </ul>
+ *
+ * <p>Since 1.5.0 {@code jaiclaw-spring-boot-starter} depends on this module
+ * unconditionally, so every servlet web application built on the starter is
+ * protected by api-key authentication unless it opts into another mode. The
+ * configuration is limited to servlet web applications — it installs servlet
+ * filters — so non-web apps (the shell, the CLI, batch pipelines) are unaffected.
+ * The FIPS posture check, which is not web-specific, lives in
+ * {@link JaiClawSecurityPostureAutoConfiguration}.
  */
 @AutoConfiguration
 @ConditionalOnClass(name = "org.springframework.security.web.SecurityFilterChain")
+@ConditionalOnWebApplication(type = ConditionalOnWebApplication.Type.SERVLET)
 @EnableConfigurationProperties(JaiClawSecurityProperties.class)
 public class JaiClawSecurityAutoConfiguration {
+
+    /**
+     * When {@code true}, {@code jaiclaw.security.mode=none} is refused at startup
+     * regardless of bind address or waiver. Default {@code false}.
+     */
+    public static final String PRODUCTION_PROPERTY = "jaiclaw.security.production";
 
     private static final Logger log = LoggerFactory.getLogger(JaiClawSecurityAutoConfiguration.class);
 
@@ -85,22 +102,6 @@ public class JaiClawSecurityAutoConfiguration {
         RequireHttpsStartupGuard guard = new RequireHttpsStartupGuard(env, properties);
         guard.enforce();
         return guard;
-    }
-
-    /**
-     * Federal compliance (2026-08): FipsPostureStartupCheck bean —
-     * always constructed but only enforces when
-     * {@code jaiclaw.compliance.effective.fips-enforced=true} (default false).
-     * Zero runtime cost when compliance module is idle. Auto-enabled by
-     * the {@code fips} or {@code fedramp-moderate} compliance profile;
-     * opt-in individually via {@code jaiclaw.compliance.fips-enforced=true}.
-     */
-    @Bean
-    public FipsPostureStartupCheck fipsPostureStartupCheck(
-            org.springframework.core.env.Environment env) {
-        FipsPostureStartupCheck check = new FipsPostureStartupCheck(env);
-        check.enforce();
-        return check;
     }
 
     /**
@@ -397,6 +398,17 @@ public class JaiClawSecurityAutoConfiguration {
          */
         @PostConstruct
         void verifyBindAddress() {
+            // 1.5.0: an explicit production flag refuses mode=none outright —
+            // no bind address or waiver makes an unauthenticated production
+            // deployment acceptable.
+            if (env.getProperty(PRODUCTION_PROPERTY, Boolean.class, false)) {
+                throw new IllegalStateException(
+                        "Refusing to start: jaiclaw.security.mode=none while "
+                                + PRODUCTION_PROPERTY + "=true. mode=none disables all "
+                                + "authentication and is for local demos only. Set "
+                                + "jaiclaw.security.mode=api-key (default), jwt or oidc, or remove "
+                                + PRODUCTION_PROPERTY + " for a non-production run.");
+            }
             String bind = env.getProperty("server.address", "").trim();
             if (LOOPBACK_BINDS.contains(bind)) {
                 log.info("jaiclaw.security.mode=none on loopback bind '{}' — no auth, no guard required",

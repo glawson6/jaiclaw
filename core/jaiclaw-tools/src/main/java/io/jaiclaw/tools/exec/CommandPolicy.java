@@ -12,9 +12,12 @@ public final class CommandPolicy {
 
     private CommandPolicy() {}
 
-    /** Pattern matching shell metacharacters used for injection: ; | && || $( ` > < & */
+    /**
+     * Pattern matching shell metacharacters used for injection: ; | && || $( ` > < &
+     * and newlines (a newline separates commands exactly like ';').
+     */
     private static final Pattern SHELL_METACHAR_PATTERN = Pattern.compile(
-            "[;|&`<>]|\\$\\("
+            "[;|&`<>\\n\\r]|\\$\\("
     );
 
     /**
@@ -53,19 +56,28 @@ public final class CommandPolicy {
             return Optional.of("Command must not be empty");
         }
 
-        String trimmed = command.trim();
+        // Parse exactly as KubectlExecTool will execute it (argv, no shell). Shell
+        // syntax is refused in every mode — "kubectl get pods; curl ..." used to
+        // pass the verb check and then run both commands under sh -c.
+        ShellCommandTokenizer.Result parsed = ShellCommandTokenizer.tokenize(command.trim());
+        if (parsed instanceof ShellCommandTokenizer.Rejected rejected) {
+            return Optional.of(rejected.reason()
+                    + ". kubectl_exec runs kubectl directly, without a shell — pipes, redirects, "
+                    + "';', '&&' and substitutions are not supported.");
+        }
+        List<String> argv = ((ShellCommandTokenizer.Tokens) parsed).argv();
 
         // Must start with "kubectl" as its first token
-        String firstToken = extractFirstToken(trimmed);
-        if (!"kubectl".equals(firstToken)) {
+        if (!"kubectl".equals(argv.get(0))) {
             return Optional.of("Command must start with 'kubectl'. Got: " + command);
         }
 
-        // Extract the kubectl verb (second token)
-        String verb = extractKubectlVerb(trimmed);
-        if (verb == null) {
+        // Extract the kubectl verb (first non-flag argument)
+        int verbIndex = kubectlVerbIndex(argv);
+        if (verbIndex < 0) {
             return Optional.of("No kubectl verb specified");
         }
+        String verb = argv.get(verbIndex);
 
         // Check blocked verbs (always applied)
         if (config.blockedVerbs().contains(verb)) {
@@ -74,7 +86,7 @@ public final class CommandPolicy {
 
         return switch (config.policy()) {
             case KubectlPolicyConfig.POLICY_UNRESTRICTED -> Optional.empty();
-            case KubectlPolicyConfig.POLICY_READ_ONLY -> validateKubectlReadOnly(verb);
+            case KubectlPolicyConfig.POLICY_READ_ONLY -> validateKubectlReadOnly(argv, verbIndex);
             case KubectlPolicyConfig.POLICY_ALLOWLIST -> validateKubectlAllowlist(verb, config.allowedVerbs());
             default -> Optional.of("Unknown kubectl policy: " + config.policy());
         };
@@ -121,43 +133,63 @@ public final class CommandPolicy {
         return Optional.empty();
     }
 
-    private static String extractKubectlVerb(String command) {
-        String[] tokens = command.trim().split("\\s+");
-        if (tokens.length < 2) {
-            return null;
-        }
+    /** Index of the kubectl verb in {@code argv} (first non-flag after "kubectl"), or -1. */
+    private static int kubectlVerbIndex(List<String> argv) {
         // Skip flags before verb (e.g., "kubectl --context=foo get pods")
         // Handles: --flag=value, --flag value, -f value, -f=value
         boolean skipNext = false;
-        for (int i = 1; i < tokens.length; i++) {
+        for (int i = 1; i < argv.size(); i++) {
+            String token = argv.get(i);
             if (skipNext) {
                 skipNext = false;
                 continue;
             }
-            if (tokens[i].startsWith("--")) {
+            if (token.startsWith("--")) {
                 // Long flag: skip next token only if no '=' (e.g., "--namespace foo")
-                if (!tokens[i].contains("=")) {
+                if (!token.contains("=")) {
                     skipNext = true;
                 }
-            } else if (tokens[i].startsWith("-")) {
+            } else if (token.startsWith("-")) {
                 // Short flag: "-n kube-system" — skip next token as the flag value
-                if (tokens[i].length() <= 2) {
+                if (token.length() <= 2) {
                     skipNext = true;
                 }
                 // Flags like "-nkube-system" (value attached) — no skip needed
             } else {
-                return tokens[i];
+                return i;
             }
         }
-        return null;
+        return -1;
     }
 
-    private static Optional<String> validateKubectlReadOnly(String verb) {
-        if (KubectlPolicyConfig.READ_ONLY_VERBS.contains(verb)) {
-            return Optional.empty();
+    private static Optional<String> validateKubectlReadOnly(List<String> argv, int verbIndex) {
+        String verb = argv.get(verbIndex);
+        if (!KubectlPolicyConfig.READ_ONLY_VERBS.contains(verb)) {
+            return Optional.of("Kubectl verb '" + verb + "' is not allowed in read-only mode. "
+                    + "Allowed: " + String.join(", ", KubectlPolicyConfig.READ_ONLY_VERBS)
+                    + " (config: " + String.join(", ", KubectlPolicyConfig.READ_ONLY_CONFIG_SUBCOMMANDS)
+                    + "). Set jaiclaw.tools.exec.kubectl.policy=unrestricted (or allowlist) to permit more.");
         }
-        return Optional.of("Kubectl verb '" + verb + "' is not allowed in read-only mode. "
-                + "Allowed: " + String.join(", ", KubectlPolicyConfig.READ_ONLY_VERBS));
+        if ("config".equals(verb)) {
+            String sub = verbIndex + 1 < argv.size() ? argv.get(verbIndex + 1) : null;
+            if (sub == null || !KubectlPolicyConfig.READ_ONLY_CONFIG_SUBCOMMANDS.contains(sub)) {
+                return Optional.of("'kubectl config " + (sub == null ? "" : sub)
+                        + "' is not allowed in read-only mode. Allowed: config "
+                        + String.join(", config ", KubectlPolicyConfig.READ_ONLY_CONFIG_SUBCOMMANDS));
+            }
+        }
+        // Credentials stay out of the model's context: --raw/--flatten print the
+        // kubeconfig's tokens and client keys.
+        for (String arg : argv) {
+            if (arg.equals("--raw") || arg.startsWith("--raw=") || arg.equals("--flatten")
+                    || arg.startsWith("--flatten=")) {
+                if ("config".equals(verb)) {
+                    return Optional.of("'" + arg + "' is not allowed with kubectl config in read-only mode "
+                            + "(it would print credentials)");
+                }
+            }
+        }
+        return Optional.empty();
     }
 
     private static Optional<String> validateKubectlAllowlist(String verb, List<String> allowedVerbs) {

@@ -56,10 +56,10 @@ public class GatewayService implements ChannelMessageHandler {
     private final TenantGuard tenantGuard;
     /**
      * Profile used when no authentication filter established one. Configured via
-     * {@code jaiclaw.security.default-tool-profile}; defaults to {@code FULL} in
-     * 1.2.0 to preserve existing behaviour, and becomes {@code MINIMAL} in 1.3.0.
+     * {@code jaiclaw.security.default-tool-profile}; defaults to {@code MINIMAL}
+     * since 1.5.0 (it was the fail-open {@code FULL} through 1.4.x).
      */
-    private ToolProfile defaultToolProfile = ToolProfile.FULL;
+    private ToolProfile defaultToolProfile = ToolProfile.MINIMAL;
     private final TenantAgentConfigService tenantAgentConfigService;
     private final TenantChannelAdapterRegistry tenantChannelAdapterRegistry;
     private final ThreadOwnershipTracker ownershipTracker;
@@ -99,11 +99,10 @@ public class GatewayService implements ChannelMessageHandler {
     /**
      * Sets the profile used when no authentication filter established one.
      *
-     * <p>Defaults to {@link ToolProfile#FULL}, which is fail-<em>open</em> and is
-     * retained for 1.2.0 so the security work does not silently strip tool access
-     * from existing api-key deployments. Operators should set
-     * {@code jaiclaw.security.default-tool-profile} explicitly; the default
-     * becomes {@code MINIMAL} in 1.3.0.
+     * <p>Defaults to {@link ToolProfile#MINIMAL} since 1.5.0 — fail-<em>closed</em>.
+     * Through 1.4.x the default was {@link ToolProfile#FULL}; deployments that
+     * relied on it must set {@code jaiclaw.security.default-tool-profile: FULL}
+     * explicitly (or, better, give each API key / token a profile of its own).
      */
     public void setDefaultToolProfile(ToolProfile defaultToolProfile) {
         if (defaultToolProfile != null) {

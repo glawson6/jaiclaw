@@ -62,13 +62,13 @@ JAVA_HOME=$HOME/.sdkman/candidates/java/current \
 
 ```bash
 # List available providers
-curl http://localhost:8080/api/oauth/providers
+curl http://localhost:8080/api/oauth/providers -H "X-API-Key: $(cat ~/.jaiclaw/api-key)"
 
 # Log in (opens browser for PKCE flow)
-curl -X POST http://localhost:8080/api/oauth/login/openai-codex
+curl -X POST http://localhost:8080/api/oauth/login/openai-codex -H "X-API-Key: $(cat ~/.jaiclaw/api-key)"
 
 # Check status
-curl http://localhost:8080/api/oauth/status
+curl http://localhost:8080/api/oauth/status -H "X-API-Key: $(cat ~/.jaiclaw/api-key)"
 ```
 
 ### 3. Chat with the agent
@@ -76,6 +76,7 @@ curl http://localhost:8080/api/oauth/status
 ```bash
 # This only works AFTER successful OAuth login
 curl -X POST http://localhost:8080/api/chat \
+  -H "X-API-Key: $(cat ~/.jaiclaw/api-key)" \
   -H "Content-Type: application/json" \
   -d '{"content": "Hello! How were you authenticated?"}'
 ```

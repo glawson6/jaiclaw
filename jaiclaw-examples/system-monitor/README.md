@@ -96,7 +96,7 @@ curl -X POST http://localhost:8080/api/chat \
 curl http://localhost:8080/api/health
 
 # List channels
-curl http://localhost:8080/api/channels
+curl http://localhost:8080/api/channels -H "X-API-Key: $(cat ~/.jaiclaw/api-key)"
 ```
 
 The cron job also fires automatically at the configured schedule (default: 7 AM daily).

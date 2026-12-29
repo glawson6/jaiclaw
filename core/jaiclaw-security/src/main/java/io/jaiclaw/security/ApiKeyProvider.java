@@ -6,7 +6,9 @@ import org.slf4j.LoggerFactory;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.attribute.PosixFilePermission;
 import java.security.SecureRandom;
+import java.util.EnumSet;
 
 /**
  * Manages the API key lifecycle: resolves an explicit key, reads from a file, or
@@ -28,8 +30,10 @@ public class ApiKeyProvider {
 
     private final String resolvedKey;
     private final String source;
+    private final String keyFilePath;
 
     public ApiKeyProvider(String explicitKey, String keyFilePath) {
+        this.keyFilePath = keyFilePath;
         if (explicitKey != null && !explicitKey.isBlank()) {
             this.resolvedKey = explicitKey.trim();
             this.source = "property";
@@ -56,6 +60,14 @@ public class ApiKeyProvider {
 
     public String getSource() {
         return source;
+    }
+
+    /**
+     * The key file consulted when no explicit key is configured ({@code jaiclaw.security.api-key-file},
+     * default {@code ~/.jaiclaw/api-key}). A generated key is written here.
+     */
+    public String getKeyFilePath() {
+        return keyFilePath;
     }
 
     /**
@@ -97,8 +109,19 @@ public class ApiKeyProvider {
         try {
             Files.createDirectories(keyFile.getParent());
             Files.writeString(keyFile, key + System.lineSeparator());
+            restrictToOwner(keyFile);
         } catch (IOException e) {
             log.warn("Could not write API key to {}: {}", keyFile, e.getMessage());
+        }
+    }
+
+    /** Best effort: owner read/write only (0600) on POSIX file systems. */
+    private static void restrictToOwner(Path keyFile) {
+        try {
+            Files.setPosixFilePermissions(keyFile,
+                    EnumSet.of(PosixFilePermission.OWNER_READ, PosixFilePermission.OWNER_WRITE));
+        } catch (UnsupportedOperationException | IOException e) {
+            log.debug("Could not restrict permissions on {}: {}", keyFile, e.getMessage());
         }
     }
 }

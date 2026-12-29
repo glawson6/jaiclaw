@@ -12,6 +12,8 @@ spring:
 
 jaiclaw:
   security:
+    # mode=none disables authentication: local demos only (refused when
+    # jaiclaw.security.production=true). This app serves no HTTP.
     mode: none
   skills:
     allow-bundled: []

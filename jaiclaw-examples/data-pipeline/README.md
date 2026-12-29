@@ -75,6 +75,7 @@ AI_PROVIDER=minimax MINIMAX_ENABLED=true MINIMAX_API_KEY=your-key ../../mvnw spr
 ```bash
 # Run an ETL pipeline
 curl -X POST http://localhost:8080/api/chat \
+  -H "X-API-Key: $(cat ~/.jaiclaw/api-key)" \
   -H "Content-Type: application/json" \
   -d '{"content": "Migrate the users dataset to the new users_v2 table. Validate schema, clean the data, preview it, then load."}'
 

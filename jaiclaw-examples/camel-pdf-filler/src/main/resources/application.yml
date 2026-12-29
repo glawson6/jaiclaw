@@ -1,4 +1,5 @@
 server:
+  address: ${SERVER_ADDRESS:127.0.0.1}   # see jaiclaw.security.mode below
   port: ${GATEWAY_PORT:8080}
 
 app:
@@ -8,6 +9,9 @@ app:
 
 jaiclaw:
   security:
+    # mode=none disables authentication: local demos only. Bound to loopback
+    # (server.address) because jaiclaw-security refuses none on a public bind,
+    # and refused outright when jaiclaw.security.production=true.
     mode: ${JAICLAW_SECURITY_MODE:none}
   identity:
     name: PDF Form Filler

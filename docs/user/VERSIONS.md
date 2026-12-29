@@ -12,6 +12,10 @@ held back so this release is additive; it is the first item for 1.5.0. Set
 `default-tool-profile: MINIMAL` explicitly now — the read-only working set is
 usable since 1.3.0 and the startup warning stops once the property is set.
 
+> **Done in 1.5.0:** the default is now `MINIMAL`, and the request profile now
+> bounds the agent's tool set. Set `default-tool-profile: FULL` explicitly to
+> keep the 1.4.x behaviour — see [SECURITY.md](../../SECURITY.md).
+
 ### Skill security scanning
 
 Every `SKILL.md` — bundled, workspace, learned — passes through

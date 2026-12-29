@@ -82,8 +82,8 @@ public record JaiClawSecurityProperties(
     /**
      * Backward-compatible 11-arg constructor for callers written before
      * {@code apiKeys} / {@code defaultToolProfile} existed. Defaults to an
-     * empty key list (legacy single-key path) and the 1.2.0 tool-profile
-     * default.
+     * empty key list (legacy single-key path) and the default tool profile
+     * ({@link #DEFAULT_TOOL_PROFILE}).
      *
      * <p>Deliberately {@code private} — see the sibling 9-arg constructor's
      * Javadoc above for the Boot-4 record-binder rationale.
@@ -115,24 +115,20 @@ public record JaiClawSecurityProperties(
         if (apiKeyFilter == null) apiKeyFilter = ApiKeyFilterProperties.defaults();
         apiKeys = apiKeys == null ? List.of() : List.copyOf(apiKeys);
         if (defaultToolProfile == null || defaultToolProfile.isBlank()) {
-            // 1.2.0 preserved the historical fail-open behaviour so existing
-            // deployments were unaffected. 1.3.0 retagged the read-only tools so
-            // MINIMAL is a usable working set; the default flips to MINIMAL in
-            // 1.5.0 (built for 1.4.0, held back) — see SECURITY.md "Known weak defaults" and
-            // docs/dev/TENANT-RESOLUTION-REMEDIATION.md.
-            defaultToolProfile = DEFAULT_TOOL_PROFILE_1_2;
+            // MINIMAL since 1.5.0. 1.2.0–1.4.x defaulted to the fail-open FULL;
+            // 1.3.0 retagged the read-only tools so MINIMAL is a usable working
+            // set. See SECURITY.md and docs/dev/TENANT-RESOLUTION-REMEDIATION.md.
+            defaultToolProfile = DEFAULT_TOOL_PROFILE;
         }
     }
 
     /**
-     * The 1.2.0 default tool profile. Fails <em>open</em>; retained so the
-     * security fix does not silently strip tool access from existing api-key
-     * deployments. Flipping it in 1.3.0 would have removed 7 of the 8 default
-     * built-in tools, because most tools were FULL-only by accident; 1.3.0
-     * retags the read-only tools first and <strong>1.5.0 flips this to
-     * {@code MINIMAL}</strong>. Set the property explicitly to opt in now.
+     * The default tool profile applied to requests that carry no authenticated
+     * profile (api-key principals without a per-key profile, {@code mode=none},
+     * channel-originated messages). {@code MINIMAL} since 1.5.0 — fail-closed.
+     * Replaces {@code DEFAULT_TOOL_PROFILE_1_2 = "FULL"} (1.2.0–1.4.x, fail-open).
      */
-    public static final String DEFAULT_TOOL_PROFILE_1_2 = "FULL";
+    public static final String DEFAULT_TOOL_PROFILE = "MINIMAL";
 
     /** The configured default profile, parsed. */
     public io.jaiclaw.core.tool.ToolProfile resolvedDefaultToolProfile() {

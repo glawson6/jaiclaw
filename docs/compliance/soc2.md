@@ -66,7 +66,7 @@ Column legend, following [fedramp.md](fedramp.md)'s inheritance model:
 | **CC5** Control activities (policy into practice) | ✅ | ✅ | ✅ | Compliance profiles turn policy decisions into enforced configuration (`ComplianceEnvironmentPostProcessor`); the policy itself is organizational |
 | **CC6.1** Logical access — identity and authorization | ✅ | ✅ | — | `jaiclaw.security.api-keys[]` binds a key to exactly one tenant and one role (`ApiKeyStore`, `ConfigApiKeyStore`); `mode=oidc` validates against an IdP's JWKS (`jaiclaw-security-oidc`); `JaiClawAuthentication` carries principal + tenant + profile |
 | **CC6.2** Registration and authorization of new users | ✅ | ✅ | ✅ | Verified channel identity (`ChannelLinkService`) proves a channel user controls an external identity; provisioning and approval workflow is yours |
-| **CC6.3** Role-based access, least privilege | ✅ | ✅ | — | `ToolProfile` gates which tools a run may call; `RoleToolProfileResolver` maps roles/scopes to profiles. **See "Known weak defaults" — the default is `FULL`** |
+| **CC6.3** Role-based access, least privilege | ✅ | ✅ | — | `ToolProfile` gates which tools a run may call; `RoleToolProfileResolver` maps roles/scopes to profiles. Default `MINIMAL` since 1.5.0 (was `FULL`) |
 | **CC6.6** Boundary protection | ✅ | ✅ | — | `RequireHttpsStartupGuard` aborts startup on plaintext non-loopback binds; `RateLimitFilter`; `SsrfGuard` in `jaiclaw-tools` |
 | **CC6.7** Transmission and movement of data | ✅ | ✅ | — | HTTPS guard above; `AuditingChatModelBeanPostProcessor` records every LLM call with recipient, so egress to model providers is evidenced |
 | **CC6.8** Prevention of unauthorized software | — | ✅ | ✅ | Opt-in module design and `spring.autoconfigure.exclude` support; OWASP dependency-check is configured in the build |
@@ -156,12 +156,13 @@ classpath at zero cost.
 Stated plainly, because an auditor will find them and it is better that you do
 first. These are the framework's defaults **without** the `soc2` profile.
 
-- **`jaiclaw.security.default-tool-profile` defaults to `FULL`.** Any request
-  arriving without an authenticated tool profile — which is every request in
-  `api-key` mode without a role mapping, every channel-originated message, and
-  the `permitAll` `/webhook/**` path — reaches the complete tool surface,
-  including shell, filesystem and browser. `profile=soc2` sets `MINIMAL`. The
-  framework default becomes `MINIMAL` in 1.5.0 (held back from 1.4.0).
+- ~~**`jaiclaw.security.default-tool-profile` defaults to `FULL`.**~~ Fixed in
+  1.5.0: the framework default is `MINIMAL`, and the request profile bounds the
+  agent's tool set, so requests without an authenticated tool profile (api-key
+  callers, channel messages, `/webhook/**`) no longer reach shell, filesystem or
+  browser tools. `profile=soc2` still sets `MINIMAL` when the operator has not
+  chosen a value. An explicit `FULL` logs a WARN at startup — evidence an
+  auditor can ask for.
 - **Actuator endpoints perform no authorization of their own.**
   `/actuator/jaiclaw-estop` is state-mutating and can pause every agent in the
   deployment. Front `/actuator/**` with the same authentication as the rest of

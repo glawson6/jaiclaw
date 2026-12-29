@@ -1,2 +1,3 @@
 io.jaiclaw.security.JaiClawSecurityAutoConfiguration
+io.jaiclaw.security.JaiClawSecurityPostureAutoConfiguration
 io.jaiclaw.security.actuator.ApiKeyActuatorConfiguration

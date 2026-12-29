@@ -216,4 +216,55 @@ class JaiClawSecurityPropertiesSpec extends Specification {
         props.rateLimit().enabled()
         props.rateLimit().skipPaths() == ["/api/health"]
     }
+
+    // --- 1.5.0: default-tool-profile flipped FULL -> MINIMAL (SEV-003) ---
+
+    def "default-tool-profile defaults to MINIMAL when unset"() {
+        when:
+        JaiClawSecurityProperties props = new JaiClawSecurityProperties()
+
+        then:
+        props.defaultToolProfile() == "MINIMAL"
+        props.resolvedDefaultToolProfile() == io.jaiclaw.core.tool.ToolProfile.MINIMAL
+        JaiClawSecurityProperties.DEFAULT_TOOL_PROFILE == "MINIMAL"
+    }
+
+    def "default-tool-profile defaults to MINIMAL through the record binder when the property is absent"() {
+        given:
+        Map<String, Object> src = ["jaiclaw.security.mode": "api-key"]
+        // [source] list wrapper — see the skip-paths cases above for why.
+        Binder binder = new Binder([new MapConfigurationPropertySource(src)])
+
+        when:
+        JaiClawSecurityProperties props = binder
+                .bind("jaiclaw.security", Bindable.of(JaiClawSecurityProperties.class))
+                .get()
+
+        then:
+        props.resolvedDefaultToolProfile() == io.jaiclaw.core.tool.ToolProfile.MINIMAL
+    }
+
+    def "explicit default-tool-profile '#value' survives the record binder"() {
+        given:
+        Map<String, Object> src = [
+                "jaiclaw.security.mode"                : "api-key",
+                "jaiclaw.security.default-tool-profile": value
+        ]
+        Binder binder = new Binder([new MapConfigurationPropertySource(src)])
+
+        when:
+        JaiClawSecurityProperties props = binder
+                .bind("jaiclaw.security", Bindable.of(JaiClawSecurityProperties.class))
+                .get()
+
+        then:
+        props.resolvedDefaultToolProfile() == expected
+
+        where:
+        value    || expected
+        "FULL"   || io.jaiclaw.core.tool.ToolProfile.FULL
+        "full"   || io.jaiclaw.core.tool.ToolProfile.FULL
+        "CODING" || io.jaiclaw.core.tool.ToolProfile.CODING
+        "  "     || io.jaiclaw.core.tool.ToolProfile.MINIMAL
+    }
 }

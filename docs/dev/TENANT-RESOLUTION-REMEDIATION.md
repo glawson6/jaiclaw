@@ -611,7 +611,10 @@ Negative tests are the point of this work — each must fail against `main` toda
 **1.3.0 (planned, breaking)**
 
 - `jaiclaw.security.default-tool-profile` defaults to `MINIMAL`. Deployments
-  relying on implicit `FULL` access must set it explicitly.
+  relying on implicit `FULL` access must set it explicitly. *(Shipped in 1.5.0,
+  not 1.3.0 — the flip was deferred twice. 1.5.0 also made `AgentRuntime` apply
+  the request profile to the agent's tool set; before that it was carried in
+  `AgentRuntimeContext` but only consulted for delegation.)*
 
 ---
 
