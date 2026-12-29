@@ -1,0 +1,177 @@
+# Migrating to JaiClaw 1.5
+
+1.5.0 closes the eight HIGH findings that had been open since the 2026-11-16 security review.
+Most of them were unsafe defaults, so several defaults change. Each section below says what
+changed, who is affected, and the one-line way to keep the old behaviour where one exists.
+Single-tenant apps that already ran with API keys and narrow tool sets are mostly unaffected.
+
+Check these first:
+
+1. [Tool profile is MINIMAL and enforced](#1-tool-profile-is-minimal-and-now-enforced) — gateway traffic loses FULL-only tools.
+2. [The starter brings security](#4-the-starter-brings-security-api-key-by-default) — servlet apps now need `X-API-Key`.
+3. [`shell_exec` has no shell](#2-shell_exec-runs-commands-without-a-shell) — pipes, redirects and `sh -c` are refused.
+
+---
+
+## 1. Tool profile is MINIMAL and now enforced
+
+**What changed.** `jaiclaw.security.default-tool-profile` defaults to `MINIMAL` (was `FULL`). More
+importantly, the caller's tool profile is now *enforced*: the tools offered to the model are the
+agent's configured tools intersected with the request's profile. Before 1.5.0 the request profile
+was carried but never applied, so the default, the JWT/OIDC role mapping and the webhook
+`WEBHOOK_SAFE` clamp did not actually limit anything.
+
+**Who is affected.** Everything routed through `GatewayService`: REST, WebSocket, channel bots,
+pipeline and Camel agent stages, MCP `agent_chat`. A custom tool built with the 4-argument
+`ToolDefinition` constructor is `FULL`-only and disappears from that traffic. JWT/OIDC callers get
+their mapped profile. Cron-manager jobs now get their declared profile (default `MINIMAL`). The
+shell and CLI are unaffected unless they pass a profile.
+
+**What to do.** Either tag the tools your callers need with `MINIMAL` (and `WEBHOOK_SAFE` where safe
+for webhook traffic), or keep the old behaviour:
+
+```yaml
+jaiclaw:
+  security:
+    default-tool-profile: FULL   # logs a WARN at startup
+```
+
+API keys carry no per-key profile yet, so one key that needs `FULL` means setting it globally.
+
+## 2. `shell_exec` runs commands without a shell
+
+**What changed.** `shell_exec` no longer runs `sh -c`. The command is parsed into an argument list
+(single/double quotes and backslash escapes are honoured) and run directly. Pipes, redirects, `;`,
+`&&`, `$VAR`, `$(…)`, backticks, globs, a leading `~`, `NAME=value` prefixes and inline `sh -c` /
+`bash -lc` are refused with a tool error that names the property below. In allowlist mode the
+parsed program is checked, so `ls; …` no longer runs.
+
+**What to do.** Rewrite such commands as one program with arguments, or opt back in (logs a WARN):
+
+```yaml
+jaiclaw:
+  tools:
+    exec:
+      allow-shell-syntax: true
+```
+
+Also new: when only some `jaiclaw.tools.exec.*` keys are set, the rest now take their defaults
+(`policy: deny-dangerous`, `max-timeout: 300`, the default blocked patterns). Before, `policy` was
+null and the timeout 0.
+
+## 3. kubectl is read-only by default
+
+**What changed.** `jaiclaw.tools.exec.kubectl.policy` defaults to `read-only` (was `unrestricted`):
+`get`, `describe`, `logs`, `top`, `explain`, `api-resources`, `api-versions`, `version`, and
+`config current-context|get-contexts|get-clusters|view` (`--raw` / `--flatten` refused). kubectl runs
+from a parsed argument list and shell syntax is refused in every policy.
+
+**What to do.** For write verbs (`apply`, `delete`, `scale`, `rollout`, `exec`, …):
+
+```yaml
+jaiclaw:
+  tools:
+    exec:
+      kubectl:
+        policy: unrestricted   # or allowlist; logs a WARN
+```
+
+## 4. The starter brings security (api-key by default)
+
+**What changed.** `jaiclaw-spring-boot-starter` depends on `jaiclaw-security` (it was optional), so
+servlet apps get API-key authentication by default. With no key configured one is generated and
+written to `~/.jaiclaw/api-key` (permissions 0600); the startup log shows the masked key and the
+header to use. Non-web apps (shell, CLI, batch pipelines) get no filter chain and no Tomcat.
+
+`mode: none` still works when set explicitly, but logs a prominent WARN, still requires a loopback
+bind (`server.address: 127.0.0.1`) or `allow-none-on-public-bind: true`, and **fails startup** when
+`jaiclaw.security.production=true`.
+
+**What to do.**
+
+- Send `X-API-Key: $(cat ~/.jaiclaw/api-key)` or configure `jaiclaw.security.api-keys[]`, or set a
+  mode explicitly.
+- Set `jaiclaw.security.production: true` in production so a stray `mode: none` fails the deploy.
+- WebFlux-only apps consuming the starter now have Spring Security on the classpath; Boot's default
+  reactive security engages unless you provide a `SecurityWebFilterChain`.
+
+## 5. Blank roles no longer admit anonymous callers
+
+**What changed.** `jaiclaw.gateway.admin.roles.admin`, `jaiclaw.compliance.gdpr.roles.operator` and
+`jaiclaw.pipeline.authoring.roles.*` default to blank, which documented "any authenticated
+principal" but in fact also admitted anonymous callers. Anonymous callers are now always denied.
+
+**Who is affected.** With `jaiclaw.security.mode: none` every caller is anonymous, so `/admin/**`,
+`/api/gdpr/**` and `/api/pipeline-studio/**` now return **403**. Use `api-key`, `jwt` or `oidc` to
+reach them. A startup WARN lists gated routes that are open (no method security) or closed (mode
+none). Authenticated modes are unchanged.
+
+## 6. Pipeline triggers run as the caller's tenant
+
+**What changed (multi-tenant mode only).** `POST /api/pipelines/trigger` takes its tenant from the
+authenticated principal. Naming another tenant in `X-Tenant-Id` or the body returns 403 unless the
+caller holds the new override role; a trigger with no authenticated tenant returns 403 (it used to
+run with a null tenant).
+
+```yaml
+jaiclaw:
+  pipeline:
+    http-trigger:
+      tenant-override-role: PIPELINE_OPERATOR   # blank (default) = nobody may override
+```
+
+The `pipeline_trigger` agent tool and the `pipeline_trigger` / `pipeline_trigger_sync` MCP tools no
+longer offer `tenantId`; a value sent anyway is ignored and the session's or MCP host's tenant is
+used (the MCP tools used to reject a mismatch; they now run as the caller). In multi-tenant mode
+`pipeline_trigger` returns a tool error when the session has no tenant.
+
+## 7. Messaging MCP server requires authentication and allow-lists
+
+**What changed.** All 8 messaging MCP tools (`jaiclaw.messaging.enabled=true`) need an authenticated,
+non-anonymous caller; under `mode: none` every call returns `Not authenticated`.
+
+| Property (`jaiclaw.messaging.*`) | Default | Meaning |
+|---|---|---|
+| `send-role` | `ROLE_MESSAGING_SENDER` | send, broadcast, async agent chat |
+| `read-role` | `ROLE_MESSAGING_READER` | read other users' sessions |
+| `chat-role` | `""` | `agent_chat` (blank = any authenticated caller) |
+| `allowed-channels` | `[]` | **empty now means no channel** (single-tenant) |
+| `allowed-peers.<channel>` | `{}` | optional recipient allow-list |
+| `tenants.<id>.allowed-channels` / `.allowed-peers` | `{}` | multi-tenant; no global fallback |
+| `max-recipients-per-broadcast` | `50` | |
+| `agent-chat-tool-profile` | `MINIMAL` | cap for agent chat |
+| `stdio.principal` / `stdio.tenant-id` / `stdio.roles` | blank / blank / `[]` | identity for `--stdio` |
+
+Broadcasts are all-or-nothing. `agent_chat` sessions are keyed by principal, so sessions keyed by
+`peerId` before 1.5.0 are not resumed. Error texts are generic.
+
+## 8. Remote MCP servers: explicit allow-list and exposure
+
+Covered in detail in `docs/user/features/mcp.md`. In short: flat `jaiclaw.mcp-servers.<name>` entries
+now connect at startup (they were ignored); remote tools reach the agent only with
+`expose-to-agent: true` **and** a non-empty `tools` list (`["*"]` for all); bridged tools default to
+the `coding` profile; servers are not reachable through the gateway's `/mcp` routes unless
+`expose-via-gateway: true`; in multi-tenant mode list the allowed `tenants`.
+
+## 9. Spring AI and Embabel move together
+
+Spring AI 2.0.4 and Embabel 1.5.6 must be upgraded together: both must resolve the same Anthropic
+Java SDK (2.75). If you pin either one yourself, pin both.
+
+## 10. Code-level changes
+
+| Type | Change |
+|---|---|
+| `JaiClawSecurityProperties.DEFAULT_TOOL_PROFILE_1_2` | removed; use `DEFAULT_TOOL_PROFILE` (`"MINIMAL"`) |
+| `ExecPolicyConfig` | canonical constructor gains `allowShellSyntax`; the 4-argument form remains (shell syntax off) |
+| `ToolsProperties.ExecToolProperties` | new component `allowShellSyntax` |
+| `HttpTriggerProperties` | new fourth component `tenantOverrideRole` |
+| `MessagingMcpToolProvider` | constructed with `MessagingMcpToolProvider.builder()` |
+| `MessagingMcpProperties` | new components; use `MessagingMcpProperties.defaults()` |
+| `McpServerProperties.McpServerEntry` | seven-field constructor replaced by `McpServerEntry.of(...)` |
+
+## Still to come in 1.5.0
+
+Webhook signature verification on by default for Telegram, Slack and LINE (SEV-006), and the
+calendar tools dropping `tenantId` (SEV-002, calendar part), land once in-progress channel and
+calendar work is merged; this guide will be updated then.

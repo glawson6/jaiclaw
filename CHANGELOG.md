@@ -11,10 +11,33 @@ hints, full lists of new examples), see `releases/release-X.Y.Z.md`.
 
 ## [Unreleased]
 
-Next on the `1.5.0-SNAPSHOT` line. Owed: **`jaiclaw.security.default-tool-profile`
-flips `FULL` → `MINIMAL`** (built and verified for 1.4.0, held back to keep 1.4.0
-additive — see the release notes); Part E Logto adapter; per-tool OAuth scopes; the
-A2A / checkpoint scope in `docs/issues/IMPLEMENTATION-PLAN-1.3.0.md`.
+Next on the `1.5.0-SNAPSHOT` line. Owed: Part E Logto adapter; per-tool OAuth scopes;
+the A2A / checkpoint scope in `docs/issues/IMPLEMENTATION-PLAN-1.3.0.md`; webhook
+verification on by default (SEV-006) and the calendar part of SEV-002, which land after
+in-progress channel and calendar work.
+
+### Changed (breaking) — the 2026-11-16 HIGH findings
+
+Upgrade guide: [`docs/MIGRATION-1.5.md`](docs/MIGRATION-1.5.md).
+
+- **Tool profile `MINIMAL` by default, and enforced (SEV-003).** The caller's tool
+  profile now limits the tools offered to the model (it was carried but never
+  applied, so the default, the JWT/OIDC role mapping and the webhook clamp had no
+  effect). `default-tool-profile: FULL` restores the old behaviour with a WARN.
+- **`shell_exec` runs an argv list, not `sh -c` (SEV-003).** Shell syntax is refused
+  unless `jaiclaw.tools.exec.allow-shell-syntax: true`.
+- **kubectl read-only by default (SEV-004);** no shell syntax in any policy.
+- **The starter brings `jaiclaw-security` (SEV-007):** api-key by default for servlet
+  apps; `mode: none` warns, needs a loopback bind, and fails startup when
+  `jaiclaw.security.production=true`.
+- **Blank roles never admit anonymous callers (SEV-005);** under `mode: none` the admin,
+  GDPR and Pipeline Studio routes now return 403.
+- **Pipeline triggers run as the caller's tenant (SEV-001/002):** a foreign tenant
+  needs `jaiclaw.pipeline.http-trigger.tenant-override-role`; pipeline tools no longer
+  take `tenantId`.
+- **Messaging MCP server authenticated, role-gated and tenant-scoped (SEV-008),**
+  with explicit channel allow-lists (empty now means none) and all-or-nothing
+  broadcasts (SEV-005b).
 
 ### Security
 
