@@ -9,13 +9,13 @@
 #   jaiclaw.gateway.admin.estop.role
 # Verification now REJECTS requests when it is enabled without its secret,
 # rather than silently skipping the check, so set them alongside this profile.
+#
+# Since 1.5.0 Slack verify-signature, Telegram verify-webhook, LINE
+# verify-signature and Telegram mask-bot-token are ON by default, so this
+# profile no longer sets them. A webhook-mode Telegram/Slack channel, or any
+# enabled LINE channel, without its secret now fails startup instead.
 jaiclaw:
   channels:
-    slack:
-      verify-signature: true
-    telegram:
-      verify-webhook: true
-      mask-bot-token: true
     discord:
       # Requires jaiclaw.channels.discord.public-key to be set; the adapter
       # refuses to start in webhook mode if verification is on without a key.

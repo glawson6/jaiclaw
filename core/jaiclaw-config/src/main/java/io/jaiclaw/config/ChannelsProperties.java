@@ -81,7 +81,10 @@ public record ChannelsProperties(
             String webhookUrl,
             String allowedUsers,
             int pollingTimeoutSeconds,
-            boolean verifyWebhook,
+            // On by default (1.5.0, SEV-006): /webhook/** is permitAll, so the secret
+            // token is the only thing authenticating Telegram. Webhook mode (webhook-url
+            // set) with no webhook-secret-token fails startup; polling mode needs none.
+            @DefaultValue("true") boolean verifyWebhook,
             String webhookSecretToken,
             // On by default: the account id goes into every session key, and session keys
             // are logged at INFO. Unmasked, that writes the bot token into the logs.
@@ -91,8 +94,13 @@ public record ChannelsProperties(
             String pollingStrategy
     ) {
         public static final TelegramProperties DEFAULT = new TelegramProperties(
-                false, null, null, null, 30, false, null, true, 10, "jdk", "native"
+                false, null, null, null, 30, true, null, true, 10, "jdk", "native"
         );
+
+        /** Webhook mode — Telegram pushes updates to {@code webhook-url}; otherwise long polling. */
+        public boolean webhookMode() {
+            return webhookUrl != null && !webhookUrl.isBlank();
+        }
 
         public Set<String> allowedUserIds() {
             if (allowedUsers == null || allowedUsers.isBlank()) return Set.of();
@@ -110,7 +118,7 @@ public record ChannelsProperties(
             private String webhookUrl;
             private String allowedUsers;
             private int pollingTimeoutSeconds;
-            private boolean verifyWebhook;
+            private boolean verifyWebhook = true;
             private String webhookSecretToken;
             private boolean maskBotToken = true;
             private int rateLimit = 10;
@@ -242,11 +250,19 @@ public record ChannelsProperties(
             String signingSecret,
             String appToken,
             String allowedSenders,
-            boolean verifySignature
+            // On by default (1.5.0, SEV-006): /webhook/** is permitAll, so the signing
+            // secret is the only thing authenticating Slack. Events API mode (no app-token)
+            // with no signing-secret fails startup; Socket Mode needs none.
+            @DefaultValue("true") boolean verifySignature
     ) {
         public static final SlackProperties DEFAULT = new SlackProperties(
-                false, null, null, null, null, false
+                false, null, null, null, null, true
         );
+
+        /** Events API webhook mode — no Socket Mode {@code app-token} configured. */
+        public boolean webhookMode() {
+            return appToken == null || appToken.isBlank();
+        }
 
         public Set<String> allowedSenderIds() {
             if (allowedSenders == null || allowedSenders.isBlank()) return Set.of();
@@ -264,7 +280,7 @@ public record ChannelsProperties(
             private String signingSecret;
             private String appToken;
             private String allowedSenders;
-            private boolean verifySignature;
+            private boolean verifySignature = true;
 
             public Builder enabled(boolean enabled) { this.enabled = enabled; return this; }
             public Builder botToken(String botToken) { this.botToken = botToken; return this; }
@@ -432,10 +448,14 @@ public record ChannelsProperties(
             boolean enabled,
             String channelAccessToken,
             String channelSecret,
-            String allowedSenders
+            String allowedSenders,
+            // On by default (1.5.0, SEV-006/SEV-030): LINE is webhook-only, so an enabled
+            // LINE channel with no channel-secret fails startup, and a request without an
+            // X-Line-Signature header is refused instead of skipping verification.
+            @DefaultValue("true") boolean verifySignature
     ) {
         public static final LineProperties DEFAULT = new LineProperties(
-                false, null, null, null
+                false, null, null, null, true
         );
 
         public Set<String> allowedSenderIds() {
@@ -453,14 +473,16 @@ public record ChannelsProperties(
             private String channelAccessToken;
             private String channelSecret;
             private String allowedSenders;
+            private boolean verifySignature = true;
 
             public Builder enabled(boolean enabled) { this.enabled = enabled; return this; }
             public Builder channelAccessToken(String channelAccessToken) { this.channelAccessToken = channelAccessToken; return this; }
             public Builder channelSecret(String channelSecret) { this.channelSecret = channelSecret; return this; }
             public Builder allowedSenders(String allowedSenders) { this.allowedSenders = allowedSenders; return this; }
+            public Builder verifySignature(boolean verifySignature) { this.verifySignature = verifySignature; return this; }
 
             public LineProperties build() {
-                return new LineProperties(enabled, channelAccessToken, channelSecret, allowedSenders);
+                return new LineProperties(enabled, channelAccessToken, channelSecret, allowedSenders, verifySignature);
             }
         }
     }

@@ -99,12 +99,8 @@ public class LineAdapter extends AbstractChannelAdapter {
     public void processWebhookPayload(String body, String signature) {
         if (body == null || body.isEmpty()) return;
 
-        // Verify signature if channel secret is configured
-        if (!config.channelSecret().isEmpty() && signature != null) {
-            if (!verifySignature(body, signature)) {
-                log.warn("LINE webhook signature verification failed");
-                return;
-            }
+        if (!isWebhookAuthentic(body, signature)) {
+            return;
         }
 
         try {
@@ -118,6 +114,33 @@ public class LineAdapter extends AbstractChannelAdapter {
         } catch (Exception e) {
             log.warn("Failed to process LINE webhook payload: {}", e.getMessage());
         }
+    }
+
+    /**
+     * Webhook authentication gate (1.5.0, SEV-006/SEV-030). Before 1.5.0 the check
+     * ran only when a channel secret was configured <em>and</em> the request carried
+     * {@code X-Line-Signature}, so omitting the header skipped verification. With
+     * {@code verifySignature} on, a missing secret, a missing header and a bad
+     * signature are all refused.
+     */
+    boolean isWebhookAuthentic(String body, String signature) {
+        if (!config.verifySignature()) {
+            return true;
+        }
+        if (config.channelSecret().isEmpty()) {
+            log.error("LINE verify-signature=true but channel-secret is not set — rejecting webhook. "
+                    + "Set jaiclaw.channels.line.channel-secret.");
+            return false;
+        }
+        if (signature == null || signature.isBlank()) {
+            log.warn("LINE webhook rejected: X-Line-Signature header missing");
+            return false;
+        }
+        if (!verifySignature(body, signature)) {
+            log.warn("LINE webhook signature verification failed");
+            return false;
+        }
+        return true;
     }
 
     void processEvent(JsonNode event) {

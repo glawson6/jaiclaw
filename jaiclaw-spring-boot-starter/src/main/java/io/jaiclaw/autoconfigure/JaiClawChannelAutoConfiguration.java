@@ -213,6 +213,8 @@ public class JaiClawChannelAutoConfiguration {
                 io.jaiclaw.channel.telegram.TelegramHttpClient httpClient,
                 io.jaiclaw.channel.telegram.TelegramPollingStrategy pollingStrategy) {
             var telegram = properties.channels().telegram();
+            // SEV-006: webhook mode with verification on and no secret fails startup here.
+            io.jaiclaw.config.ChannelWebhookVerificationCheck.requireTelegram(telegram);
             var strategyType = io.jaiclaw.channel.telegram.TelegramPollingStrategyType
                     .fromString(telegram.pollingStrategy());
             var config = new io.jaiclaw.channel.telegram.TelegramConfig(
@@ -291,6 +293,8 @@ public class JaiClawChannelAutoConfiguration {
                 JaiClawProperties properties,
                 io.jaiclaw.gateway.WebhookDispatcher webhookDispatcher) {
             var slack = properties.channels().slack();
+            // SEV-006: Events API mode with verification on and no signing secret fails startup here.
+            io.jaiclaw.config.ChannelWebhookVerificationCheck.requireSlack(slack);
             var config = new io.jaiclaw.channel.slack.SlackConfig(
                     slack.botToken(),
                     slack.signingSecret(),
@@ -395,11 +399,15 @@ public class JaiClawChannelAutoConfiguration {
         @ConditionalOnMissingBean
         public io.jaiclaw.channel.line.LineAdapter lineAdapter(JaiClawProperties properties) {
             var line = properties.channels().line();
-            var config = new io.jaiclaw.channel.line.LineConfig(
-                    line.channelAccessToken(),
-                    line.channelSecret(),
-                    line.enabled(),
-                    line.allowedSenderIds());
+            // SEV-006: LINE is webhook-only; verification on with no channel secret fails startup here.
+            io.jaiclaw.config.ChannelWebhookVerificationCheck.requireLine(line);
+            var config = io.jaiclaw.channel.line.LineConfig.builder()
+                    .channelAccessToken(line.channelAccessToken())
+                    .channelSecret(line.channelSecret())
+                    .enabled(line.enabled())
+                    .allowedSenderIds(line.allowedSenderIds())
+                    .verifySignature(line.verifySignature())
+                    .build();
             return new io.jaiclaw.channel.line.LineAdapter(config);
         }
     }

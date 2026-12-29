@@ -188,7 +188,7 @@ jaiclaw:
       bot-token: ${SLACK_BOT_TOKEN}
       app-token: ${SLACK_APP_TOKEN}        # for socket-mode
       socket-mode: true
-      verify-signature: true              # opt-in HMAC check
+      verify-signature: true              # HMAC check — default true since 1.5.0
 
 spring:
   ai:

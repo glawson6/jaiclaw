@@ -110,11 +110,19 @@ JaiClaw supports two ways of receiving messages from Telegram:
 - Lower latency than polling — messages arrive instantly
 - Best for: **production deployments with a public domain**
 
-To enable webhook mode, set the webhook URL:
+To enable webhook mode, set the webhook URL **and a secret token**:
 
 ```bash
 TELEGRAM_WEBHOOK_URL=https://your-domain.com/webhook/telegram
+TELEGRAM_WEBHOOK_SECRET_TOKEN=$(openssl rand -hex 32)
 ```
+
+`/webhook/**` is reachable without a JaiClaw credential (Telegram cannot present one), so the
+secret token is what authenticates Telegram. JaiClaw registers it with Telegram as `secret_token`
+and rejects any webhook whose `X-Telegram-Bot-Api-Secret-Token` header does not match.
+Verification (`jaiclaw.channels.telegram.verify-webhook`) is on by default since 1.5.0, and
+webhook mode without `jaiclaw.channels.telegram.webhook-secret-token` **fails startup** with a
+message naming that property. Polling mode needs no secret.
 
 JaiClaw automatically registers the webhook with Telegram on startup and deletes it if you switch back to polling.
 

@@ -27,6 +27,8 @@ jaiclaw:
       enabled: true
       bot-token: ${TELEGRAM_BOT_TOKEN}
       webhook-url: ${TELEGRAM_WEBHOOK_URL:}
+      # Required when TELEGRAM_WEBHOOK_URL is set (webhook verification is on by default)
+      webhook-secret-token: ${TELEGRAM_WEBHOOK_SECRET_TOKEN:}
       allowed-users: ${TELEGRAM_ALLOWED_USERS:}
   plugins:
     enabled: true
