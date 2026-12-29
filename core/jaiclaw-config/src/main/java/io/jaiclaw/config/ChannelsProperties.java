@@ -311,11 +311,20 @@ public record ChannelsProperties(
             boolean useGateway,
             String allowedSenders,
             String publicKey,
-            boolean verifySignature
+            // On by default (1.5.0, SEV-006): /webhook/** is permitAll, so the Ed25519
+            // signature is the only thing authenticating Discord Interactions. Interactions
+            // webhook mode (use-gateway=false) with no public-key fails startup; Gateway
+            // WebSocket mode receives no webhooks and needs none.
+            @DefaultValue("true") boolean verifySignature
     ) {
         public static final DiscordProperties DEFAULT = new DiscordProperties(
-                false, null, null, false, null, null, false
+                false, null, null, false, null, null, true
         );
+
+        /** Interactions webhook mode — Discord POSTs to {@code /webhook/discord}; otherwise Gateway WebSocket. */
+        public boolean webhookMode() {
+            return !useGateway;
+        }
 
         public Set<String> allowedSenderIds() {
             if (allowedSenders == null || allowedSenders.isBlank()) return Set.of();
@@ -334,7 +343,7 @@ public record ChannelsProperties(
             private boolean useGateway;
             private String allowedSenders;
             private String publicKey;
-            private boolean verifySignature;
+            private boolean verifySignature = true;
 
             public Builder enabled(boolean enabled) { this.enabled = enabled; return this; }
             public Builder botToken(String botToken) { this.botToken = botToken; return this; }

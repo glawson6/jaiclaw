@@ -180,7 +180,13 @@ jaiclaw:
       enabled: ${DISCORD_ENABLED:false}
       bot-token: ${DISCORD_BOT_TOKEN:}
       application-id: ${DISCORD_APPLICATION_ID:}
-      use-gateway: false
+      use-gateway: ${DISCORD_USE_GATEWAY:false}
+      # Required in Interactions webhook mode (use-gateway=false): Ed25519
+      # signatures on /webhook/discord are verified against it. Since 1.5.0
+      # verification is on by default and webhook mode without a public key
+      # fails startup; Gateway mode needs none.
+      public-key: ${DISCORD_PUBLIC_KEY:}
+      verify-signature: ${DISCORD_VERIFY_SIGNATURE:true}
     teams:
       enabled: ${TEAMS_ENABLED:false}
       app-id: ${TEAMS_APP_ID:}

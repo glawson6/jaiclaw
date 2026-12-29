@@ -469,10 +469,20 @@ ANTHROPIC_API_KEY=sk-ant-... \
 ```bash
 DISCORD_BOT_TOKEN=... \
 DISCORD_APPLICATION_ID=... \
+DISCORD_PUBLIC_KEY=... \
 ANTHROPIC_API_KEY=sk-ant-... \
 ./mvnw spring-boot:run -pl jaiclaw-gateway-app
 ```
 Leave `DISCORD_USE_GATEWAY` unset. Discord will POST interactions to `POST /webhook/discord`. The adapter handles `PING` verification automatically.
+
+`/webhook/**` is reachable without a JaiClaw credential (Discord cannot present one), so the Ed25519
+signature is what authenticates Discord. Every interaction — the setup `PING` included — is verified
+over `X-Signature-Timestamp || body` against the application public key (Developer Portal → your
+application → General Information → **Public Key**), with a 5-minute replay window; a request with a
+missing or empty `X-Signature-Ed25519` / `X-Signature-Timestamp` header gets `401`. Verification
+(`jaiclaw.channels.discord.verify-signature`) is on by default since 1.5.0, and Interactions mode
+without `jaiclaw.channels.discord.public-key` **fails startup** with a message naming that property.
+Gateway mode needs no key.
 
 ### Option 6: Email (IMAP polling — works anywhere)
 
@@ -959,7 +969,7 @@ SPRING_PROFILES_ACTIVE=security-hardened ./start.sh local
 |------|---------|-------------|
 | `jaiclaw.channels.slack.verify-signature` | `false` | HMAC-SHA256 verification of Slack webhook signatures with replay protection. **1.3.0:** with the flag on and `signing-secret` blank, every webhook is rejected (401) instead of silently accepted |
 | `jaiclaw.channels.telegram.verify-webhook` | `false` | `X-Telegram-Bot-Api-Secret-Token` header verification on inbound webhooks. **1.3.0:** blank `webhook-secret-token` rejects, as above |
-| `jaiclaw.channels.discord.verify-signature` + `public-key` | `false` | **1.3.0.** Ed25519 verification of Discord interaction signatures over `timestamp || body`, with a 5-minute replay window. Webhook mode refuses to start when the flag is on and `public-key` is blank |
+| `jaiclaw.channels.discord.verify-signature` + `public-key` | `true` (since 1.5.0) | **1.3.0.** Ed25519 verification of Discord interaction signatures over `timestamp || body`, with a 5-minute replay window; a missing or empty signature header is rejected. **1.5.0:** on by default — an enabled Interactions-mode channel (`use-gateway=false`) with a blank `public-key` fails startup naming the property; Gateway mode needs no key; `false` logs a WARN |
 | `jaiclaw.channels.telegram.mask-bot-token` | `true` | Use SHA-256 hash prefix of bot token as accountId in session keys. Session keys are logged at INFO, so turning this off writes the bot token into the logs |
 | `jaiclaw.tools.web.ssrf-protection` | `false` | Block WebFetchTool requests to private/internal/link-local IPs |
 | `jaiclaw.tools.code.workspace-boundary` | `false` | Path traversal protection in FileEditTool, GrepTool, GlobTool |
@@ -1750,6 +1760,8 @@ Token usage is also recorded on each `AssistantMessage` in the session via the `
 | `DISCORD_BOT_TOKEN` | For Discord | Discord bot token |
 | `DISCORD_APPLICATION_ID` | For Discord webhook | Discord application ID (webhook mode only) |
 | `DISCORD_USE_GATEWAY` | No | Set to `true` for Gateway WebSocket mode |
+| `DISCORD_PUBLIC_KEY` | For Discord webhook | Application public key (hex); required in Interactions mode since 1.5.0 (startup fails without it) |
+| `DISCORD_VERIFY_SIGNATURE` | No | Interaction signature verification (default: `true`) |
 | `EMAIL_IMAP_HOST` | For Email | IMAP server hostname |
 | `EMAIL_SMTP_HOST` | For Email | SMTP server hostname |
 | `EMAIL_USERNAME` | For Email | Email account username |

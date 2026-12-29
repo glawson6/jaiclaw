@@ -217,16 +217,65 @@ class DiscordSignatureVerificationSpec extends Specification {
         response.statusCode.value() == 200
     }
 
-    def "verification disabled keeps the pre-1.3.0 behaviour"() {
-        given: "default config — verification off"
-        started(new DiscordConfig("bot-token", "app-id", true))
+    def "verification is on by default (1.5.0, SEV-006)"() {
+        expect:
+        DiscordConfig.builder().build().verifySignature()
+        DiscordConfig.DISABLED.verifySignature()
+        new DiscordConfig("t", "a", true).verifySignature()
+        new DiscordConfig("t", "a", true, false).verifySignature()
+        new DiscordConfig("t", "a", true, false, [] as Set).verifySignature()
+    }
+
+    def "a webhook adapter built with a legacy constructor (no public key) refuses to start"() {
+        given: "before 1.5.0 this shape accepted unsigned interactions"
+        def adapter = new DiscordAdapter(new DiscordConfig("bot-token", "app-id", true), dispatcher)
+
+        when:
+        adapter.start(handler)
+
+        then:
+        def e = thrown(IllegalStateException)
+        e.message.contains("jaiclaw.channels.discord.public-key")
+    }
+
+    def "an empty or missing signature header is refused, never skipped"() {
+        given:
+        started(verifyingConfig())
+        def body = '{"type":2,"id":"i1","guild_id":"g1","channel_id":"c1",' +
+                '"data":{"content":"hello"}}'
+        def signed = signedHeaders(nowTs(), body)
+        Map<String, String> headers = [:]
+        if (sig != "absent") headers["x-signature-ed25519"] = sig == "valid" ? signed["x-signature-ed25519"] : sig
+        if (ts != "absent") headers["x-signature-timestamp"] = ts == "valid" ? signed["x-signature-timestamp"] : ts
+
+        when:
+        def response = dispatcher.dispatch("discord", body, headers)
+
+        then:
+        response.statusCode.value() == 401
+        0 * handler.onMessage(_)
+
+        where:
+        sig      | ts
+        "absent" | "valid"
+        ""       | "valid"
+        "  "     | "valid"
+        "valid"  | "absent"
+        "valid"  | ""
+        "valid"  | "  "
+    }
+
+    def "verification explicitly disabled accepts unsigned interactions (the documented opt-out)"() {
+        given: "verification turned off explicitly — the adapter warns loudly at startup"
+        started(DiscordConfig.builder().botToken("bot-token").applicationId("app-id")
+                .enabled(true).verifySignature(false).build())
         def body = '{"type":2,"id":"i1","guild_id":"g1","channel_id":"c1",' +
                 '"data":{"content":"hello"}}'
 
         when: "an unsigned interaction"
         def response = dispatcher.dispatch("discord", body, [:])
 
-        then: "accepted, as before — the adapter warns loudly at startup instead"
+        then: "accepted"
         response.statusCode.value() == 200
         1 * handler.onMessage(_ as ChannelMessage)
     }

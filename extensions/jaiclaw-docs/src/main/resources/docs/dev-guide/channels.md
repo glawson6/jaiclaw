@@ -227,6 +227,8 @@ ChannelAdapter (SPI)
 | `DISCORD_BOT_TOKEN` | Yes | Bot token |
 | `DISCORD_USE_GATEWAY` | No | `true` for Gateway WebSocket mode |
 | `DISCORD_APPLICATION_ID` | Webhook mode | Application ID for Interactions |
+| `DISCORD_PUBLIC_KEY` | Webhook mode | Application public key (hex) — Ed25519 verification of every interaction |
+| `DISCORD_VERIFY_SIGNATURE` | No | Default `true` since 1.5.0. Interactions mode with no public key **fails startup**; `false` logs a WARN |
 
 ---
 

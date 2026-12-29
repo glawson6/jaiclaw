@@ -6,9 +6,10 @@ import org.springframework.boot.context.properties.source.MapConfigurationProper
 import spock.lang.Specification
 
 /**
- * SEV-006: webhook verification is on by default for Telegram, Slack and LINE,
- * and a channel that receives webhooks with verification on but no secret fails
- * startup. Polling Telegram and Socket-Mode Slack need no webhook secret.
+ * SEV-006: webhook verification is on by default for Telegram, Slack, LINE and
+ * Discord, and a channel that receives webhooks with verification on but no secret
+ * fails startup. Polling Telegram, Socket-Mode Slack and Gateway-mode Discord need
+ * no webhook secret.
  */
 class WebhookVerificationDefaultsSpec extends Specification {
 
@@ -30,12 +31,16 @@ class WebhookVerificationDefaultsSpec extends Specification {
                 "jaiclaw.channels.slack.bot-token"   : "xoxb-1",
                 "jaiclaw.channels.line.enabled"      : "true",
                 "jaiclaw.channels.line.channel-secret": "s",
+                "jaiclaw.channels.discord.enabled"   : "true",
+                "jaiclaw.channels.discord.bot-token" : "discord-token",
         ])
 
         then:
         channels.telegram().verifyWebhook()
         channels.slack().verifySignature()
         channels.line().verifySignature()
+        channels.discord().verifySignature()
+        channels.discord().webhookMode()
     }
 
     def "verification defaults to true when no channels are configured"() {
@@ -46,14 +51,17 @@ class WebhookVerificationDefaultsSpec extends Specification {
         channels.telegram().verifyWebhook()
         channels.slack().verifySignature()
         channels.line().verifySignature()
+        channels.discord().verifySignature()
 
         and: "the programmatic defaults agree with the binder"
         ChannelsProperties.DEFAULT.telegram().verifyWebhook()
         ChannelsProperties.DEFAULT.slack().verifySignature()
         ChannelsProperties.DEFAULT.line().verifySignature()
+        ChannelsProperties.DEFAULT.discord().verifySignature()
         ChannelsProperties.TelegramProperties.builder().build().verifyWebhook()
         ChannelsProperties.SlackProperties.builder().build().verifySignature()
         ChannelsProperties.LineProperties.builder().build().verifySignature()
+        ChannelsProperties.DiscordProperties.builder().build().verifySignature()
     }
 
     def "verification can still be turned off explicitly"() {
@@ -62,12 +70,14 @@ class WebhookVerificationDefaultsSpec extends Specification {
                 "jaiclaw.channels.telegram.verify-webhook" : "false",
                 "jaiclaw.channels.slack.verify-signature"  : "false",
                 "jaiclaw.channels.line.verify-signature"   : "false",
+                "jaiclaw.channels.discord.verify-signature": "false",
         ])
 
         then:
         !channels.telegram().verifyWebhook()
         !channels.slack().verifySignature()
         !channels.line().verifySignature()
+        !channels.discord().verifySignature()
     }
 
     def "binding other telegram fields does not lose the existing defaults"() {
@@ -222,6 +232,62 @@ class WebhookVerificationDefaultsSpec extends Specification {
                 "jaiclaw.channels.line.enabled"         : "true",
                 "jaiclaw.channels.line.verify-signature": "false",
         ]).line())
+
+        then:
+        noExceptionThrown()
+    }
+
+    // ── startup check: Discord ──
+
+    def "enabled Discord in Interactions webhook mode without a public key fails startup, naming the property"() {
+        when:
+        ChannelWebhookVerificationCheck.requireDiscord(bind([
+                "jaiclaw.channels.discord.enabled"  : "true",
+                "jaiclaw.channels.discord.bot-token": "discord-token",
+        ]).discord())
+
+        then:
+        IllegalStateException e = thrown()
+        e.message.contains("jaiclaw.channels.discord.public-key")
+    }
+
+    def "Gateway-mode Discord without a public key starts"() {
+        when:
+        ChannelWebhookVerificationCheck.requireDiscord(bind([
+                "jaiclaw.channels.discord.enabled"    : "true",
+                "jaiclaw.channels.discord.bot-token"  : "discord-token",
+                "jaiclaw.channels.discord.use-gateway": "true",
+        ]).discord())
+
+        then:
+        noExceptionThrown()
+    }
+
+    def "Interactions-mode Discord with a public key starts"() {
+        when:
+        ChannelWebhookVerificationCheck.requireDiscord(bind([
+                "jaiclaw.channels.discord.enabled"   : "true",
+                "jaiclaw.channels.discord.public-key": "ab" * 32,
+        ]).discord())
+
+        then:
+        noExceptionThrown()
+    }
+
+    def "Interactions-mode Discord with verification explicitly off starts without a key (with a WARN)"() {
+        when:
+        ChannelWebhookVerificationCheck.requireDiscord(bind([
+                "jaiclaw.channels.discord.enabled"         : "true",
+                "jaiclaw.channels.discord.verify-signature": "false",
+        ]).discord())
+
+        then:
+        noExceptionThrown()
+    }
+
+    def "disabled Discord is never checked"() {
+        when:
+        ChannelWebhookVerificationCheck.requireDiscord(bind([:]).discord())
 
         then:
         noExceptionThrown()

@@ -15,9 +15,10 @@ import org.slf4j.LoggerFactory;
  * that looks like a working one.
  *
  * <p>The checks apply only to channels that are enabled <em>and</em> receive
- * webhooks. Telegram long polling (no {@code webhook-url}) and Slack Socket Mode
- * ({@code app-token} set) open an outbound connection, need no webhook secret,
- * and are never failed here. LINE is webhook-only.
+ * webhooks. Telegram long polling (no {@code webhook-url}), Slack Socket Mode
+ * ({@code app-token} set) and the Discord Gateway WebSocket ({@code use-gateway=true})
+ * open an outbound connection, need no webhook secret, and are never failed here.
+ * LINE is webhook-only.
  *
  * <p>Turning verification off for a webhook channel is still allowed (for a
  * deployment that authenticates webhooks upstream), but logs a WARN.
@@ -96,6 +97,31 @@ public final class ChannelWebhookVerificationCheck {
                             + "defaults to true), but jaiclaw.channels.line.channel-secret is not set. Every inbound "
                             + "webhook would be rejected. Set jaiclaw.channels.line.channel-secret (LINE Developers "
                             + "console > Basic settings > Channel secret).");
+        }
+    }
+
+    /**
+     * @throws IllegalStateException when Discord is enabled in Interactions webhook
+     *                               mode with verification on and no application public key
+     */
+    public static void requireDiscord(ChannelsProperties.DiscordProperties discord) {
+        if (discord == null || !discord.enabled() || !discord.webhookMode()) {
+            return;
+        }
+        if (!discord.verifySignature()) {
+            log.warn("Discord interaction signature verification is OFF (jaiclaw.channels.discord.verify-signature=false) "
+                    + "while Interactions webhook mode is active. /webhook/** is permitAll, so anyone who learns "
+                    + "the webhook URL can inject interactions as any Discord user.");
+            return;
+        }
+        if (isBlank(discord.publicKey())) {
+            throw new IllegalStateException(
+                    "Discord channel is enabled in Interactions webhook mode (jaiclaw.channels.discord.use-gateway "
+                            + "is false) with signature verification on (jaiclaw.channels.discord.verify-signature "
+                            + "defaults to true), but jaiclaw.channels.discord.public-key is not set. Every inbound "
+                            + "interaction would be rejected. Set jaiclaw.channels.discord.public-key (Discord "
+                            + "Developer Portal > your application > General Information > Public Key), or set "
+                            + "jaiclaw.channels.discord.use-gateway=true to use the Gateway WebSocket.");
         }
     }
 

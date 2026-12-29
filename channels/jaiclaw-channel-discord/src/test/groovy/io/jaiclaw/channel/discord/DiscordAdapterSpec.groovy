@@ -8,8 +8,12 @@ class DiscordAdapterSpec extends Specification {
 
     WebhookDispatcher webhookDispatcher = new WebhookDispatcher()
 
-    // Webhook mode config (useGateway = false)
-    DiscordConfig webhookConfig = new DiscordConfig("test-bot-token", "app-id-123", true)
+    // Webhook mode config (useGateway = false) with verification explicitly off, so the
+    // payload-handling specs below can post unsigned bodies. Signature verification itself
+    // (on by default since 1.5.0) is covered by DiscordSignatureVerificationSpec.
+    DiscordConfig webhookConfig = DiscordConfig.builder()
+            .botToken("test-bot-token").applicationId("app-id-123").enabled(true)
+            .verifySignature(false).build()
     DiscordAdapter webhookAdapter = new DiscordAdapter(webhookConfig, webhookDispatcher)
 
     def "channelId is discord"() {
@@ -107,12 +111,13 @@ class DiscordAdapterSpec extends Specification {
         !cfg.useGateway()
     }
 
-    def "3-arg constructor defaults to webhook mode"() {
+    def "3-arg constructor defaults to webhook mode with verification on"() {
         when:
         def cfg = new DiscordConfig("token", "app-id", true)
 
         then:
         !cfg.useGateway()
+        cfg.verifySignature()
     }
 
     def "4-arg constructor with useGateway true"() {

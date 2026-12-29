@@ -321,14 +321,17 @@ public class JaiClawChannelAutoConfiguration {
                 JaiClawProperties properties,
                 io.jaiclaw.gateway.WebhookDispatcher webhookDispatcher) {
             var discord = properties.channels().discord();
-            var config = new io.jaiclaw.channel.discord.DiscordConfig(
-                    discord.botToken(),
-                    discord.applicationId(),
-                    discord.enabled(),
-                    discord.useGateway(),
-                    discord.allowedSenderIds(),
-                    discord.publicKey(),
-                    discord.verifySignature());
+            // SEV-006: Interactions webhook mode with verification on and no public key fails startup here.
+            io.jaiclaw.config.ChannelWebhookVerificationCheck.requireDiscord(discord);
+            var config = io.jaiclaw.channel.discord.DiscordConfig.builder()
+                    .botToken(discord.botToken())
+                    .applicationId(discord.applicationId())
+                    .enabled(discord.enabled())
+                    .useGateway(discord.useGateway())
+                    .allowedSenderIds(discord.allowedSenderIds())
+                    .publicKey(discord.publicKey())
+                    .verifySignature(discord.verifySignature())
+                    .build();
             return new io.jaiclaw.channel.discord.DiscordAdapter(config, webhookDispatcher);
         }
     }
