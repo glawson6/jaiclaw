@@ -123,11 +123,19 @@ jaiclaw:
         wizard-models:
           - M2-her
   mcp-servers:
+    # The standalone jaiclaw-cron-manager-app. Its tools are bridged into this gateway's
+    # agent so chat users can manage scheduled jobs. delete_job and run_job_now are left
+    # out on purpose: a prompt-injected message must not delete a job or fire one at once.
+    # Not re-published through this gateway's /mcp routes (expose-via-gateway stays false).
     cron-manager:
       description: "Scheduled job management"
       type: http
       url: ${JAICLAW_CRON_MANAGER_URL:http://localhost:${JAICLAW_CRON_MANAGER_PORT:8090}/mcp/cron-manager}
       enabled: ${JAICLAW_CRON_MANAGER_ENABLED:false}
+      expose-to-agent: true
+      tool-prefix: cron_
+      tools: [list_jobs, get_job, get_job_history, create_job, pause_job, resume_job]
+      profiles: [coding, messaging]
   channels:
     telegram:
       enabled: ${TELEGRAM_ENABLED:false}
