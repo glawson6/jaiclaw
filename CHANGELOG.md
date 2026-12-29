@@ -13,11 +13,20 @@ hints, full lists of new examples), see `releases/release-X.Y.Z.md`.
 
 Next on the `1.5.0-SNAPSHOT` line. Owed: **`jaiclaw.security.default-tool-profile`
 flips `FULL` → `MINIMAL`** (built and verified for 1.4.0, held back to keep 1.4.0
-additive — see the release notes); Spring AI 2.0.4 with Embabel 1.5.6 (built on
-Spring AI 2.0.3) once the Embabel e2e trial passes; Part E Logto adapter; per-tool
-OAuth scopes; the A2A / checkpoint scope in `docs/issues/IMPLEMENTATION-PLAN-1.3.0.md`.
+additive — see the release notes); Part E Logto adapter; per-tool OAuth scopes; the
+A2A / checkpoint scope in `docs/issues/IMPLEMENTATION-PLAN-1.3.0.md`.
 
 ### Security
+
+- **Spring AI 2.0.1 → 2.0.4 and Embabel 1.5.4 → 1.5.6**, together. Spring AI 2.0.3
+  fixed 13 CVEs (two LOW ones reachable here: CVE-2026-59337, full prompt logged at
+  WARN, and CVE-2026-59336, Bedrock media-URL SSRF blocklist); 2.0.4 adds two
+  vector-store fixes JaiClaw does not ship. The upgrade had been held since 2026-10-26
+  because Spring AI 2.0.2's Anthropic SDK broke Embabel's Anthropic client behind
+  MiniMax's Anthropic-compatible endpoint (401 "invalid x-api-key"). Embabel 1.5.6 is
+  built on Spring AI 2.0.3, so both paths now resolve Anthropic Java SDK 2.75; e2e
+  scenarios 3 and 6a–6g pass against MiniMax, including the LLM-backed Embabel
+  pipeline (6g). Upgrade Spring AI and Embabel together.
 
 - **Spring Boot 4.1.3 → 4.1.4** for the Spring advisories of 2026-12-17: Spring
   Framework 7.0.12 (CVE-2026-123897 data-binder DoS, CVE-2026-123889, -123896,

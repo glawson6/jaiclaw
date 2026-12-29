@@ -59,20 +59,21 @@
              Embabel is on its GA line (1.5.x on Maven Central); see
              docs/spring-boot-4-upgrade/02-embabel-gate.md for how it got there. -->
         <spring-boot.version>4.1.4</spring-boot.version>
-        <!-- Spring AI held at 2.0.1 for 1.3.1: 2.0.2 (Anthropic Java SDK 2.72) makes
-             Embabel 1.5.3's Anthropic client fail with 401 "invalid x-api-key" against
-             an Anthropic-compatible proxy (MiniMax), while JaiClaw's own Spring AI
-             path on 2.0.2 works. Reproduced 2026-10-26 with jaiclaw-example-pipeline-e2e
-             6g: 2.0.1 → SUCCESS in 9 s, 2.0.2 → 42 × 401 and the stage never completes.
-             Re-test when Embabel ships a release built against Spring AI 2.0.2+. -->
-        <spring-ai.version>2.0.1</spring-ai.version>
+        <!-- Spring AI and Embabel move together: they must resolve ONE Anthropic Java SDK.
+             Spring AI 2.0.2 (SDK 2.72) with Embabel 1.5.3 (built on SDK 2.40) made Embabel's
+             Anthropic client fail with 401 "invalid x-api-key" behind an Anthropic-compatible
+             proxy (MiniMax): reproduced 2026-10-26, pipeline-e2e 6g → 42 × 401. Spring AI 2.0.4
+             with Embabel 1.5.6 (built on Spring AI 2.0.3, SDK 2.75) resolves SDK 2.75 on both
+             paths and passed e2e 3 + 6a–6g against MiniMax on 2026-12-29. Before bumping either
+             one, check what SDK the other declares and re-run 6g. -->
+        <spring-ai.version>2.0.4</spring-ai.version>
         <!-- Embabel's JvmType resolves @Action parameter/return types through the
              thread context class loader. Run it from a thread whose TCCL is the
              JDK app loader (ForkJoinPool.commonPool, Camel SEDA consumers) inside
              a Spring Boot fat jar and application classes are invisible —
              ClassNotFoundException at JvmType.kt:65. jaiclaw-embabel-delegate
              pins the TCCL around every invocation (EmbabelInvocations.run). -->
-        <embabel-agent.version>1.5.4</embabel-agent.version>
+        <embabel-agent.version>1.5.6</embabel-agent.version>
         <spring-shell.version>4.0.4</spring-shell.version>
         <spring-cloud.version>2025.1.6</spring-cloud.version>
         <!-- GitHub Copilot Java SDK — the official com.github:copilot-sdk-java
