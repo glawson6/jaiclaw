@@ -18,6 +18,22 @@ A2A / checkpoint scope in `docs/issues/IMPLEMENTATION-PLAN-1.3.0.md`.
 
 ### Security
 
+- **OSV dependency gate in CI.** `security-deps.yml` gains a keyless `osv-check` job:
+  `scripts/osv-check.py` queries OSV.dev for every third-party coordinate the reactor
+  resolves (650 today) and fails on any advisory not accepted in
+  `.security/osv-ignore.json`. An accepted entry needs a reason and a review date, and
+  stops counting once it expires or OSV lists a fixed version — so the JJWT entry
+  (CVE-2026-142242, no fix yet) turns the gate red as soon as a JJWT fix ships. The NVD
+  job now fails up front, with instructions, when `NVD_API_KEY` is not set, instead of
+  producing an empty scan.
+- **OpenTelemetry 1.62.0 → 1.69.1** (CVE-2026-118259, quadratic CPU in W3C `tracestate`
+  parsing). The API arrives through the Anthropic Java SDK; the OpenTelemetry BOM is
+  imported ahead of Spring Boot's until Boot manages ≥ 1.67.0.
+- **`plexus-utils` 3.5.1 → 3.6.1** in `jaiclaw-maven-plugin` (CVE-2025-67030, provided
+  scope, never shipped); the dependency-check suppression for it is removed.
+- **jsoup classpath guard.** `JsoupClasspathGuardSpec` fails the build if a second copy of
+  jsoup becomes active: every `org.jsoup` class must resolve from the jsoup artifact alone,
+  and jinjava's unrelocated jsoup overlay must stay inert (no `Multi-Release: true`).
 - **Spring AI 2.0.1 → 2.0.4 and Embabel 1.5.4 → 1.5.6**, together. Spring AI 2.0.3
   fixed 13 CVEs (two LOW ones reachable here: CVE-2026-59337, full prompt logged at
   WARN, and CVE-2026-59336, Bedrock media-URL SSRF blocklist); 2.0.4 adds two

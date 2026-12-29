@@ -1,0 +1,8 @@
+[
+  {
+    "coordinate": "io.jsonwebtoken:jjwt-impl",
+    "id": "GHSA-j78m-9g88-c867",
+    "reason": "CVE-2026-142242, unbounded JWE decompression. No fixed JJWT release exists (0.13.0 is the latest; upstream jwtk/jjwt #1093, #1095, #1096). Not reachable: JwtTokenValidator parses with an HMAC key only (parseSignedClaims, no decryption key), and JwtTokenValidator.isPlainCompactJws refuses JWE, zip headers and tokens over 16 KiB before JJWT sees them. The gate fails as soon as OSV lists a fixed version, which is the cue to upgrade (security-report-2026-12-28 D3).",
+    "review_by": "2027-03-31"
+  }
+]

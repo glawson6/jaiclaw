@@ -19,7 +19,23 @@
         <maven-plugin-api.version>3.9.8</maven-plugin-api.version>
         <maven-plugin-annotations.version>3.9.0</maven-plugin-annotations.version>
         <maven-plugin-plugin.version>3.15.2</maven-plugin-plugin.version>
+        <!-- maven-plugin-api 3.9.8 brings plexus-utils 3.5.1 (provided), which has
+             CVE-2025-67030 (Expand#extractFile directory traversal, fixed in 3.6.1).
+             The Maven runtime supplies its own copy at build time, so this pin only
+             moves what the plugin compiles and tests against off the vulnerable
+             version and keeps the OSV gate clean. -->
+        <plexus-utils.version>3.6.1</plexus-utils.version>
     </properties>
+
+    <dependencyManagement>
+        <dependencies>
+            <dependency>
+                <groupId>org.codehaus.plexus</groupId>
+                <artifactId>plexus-utils</artifactId>
+                <version>${plexus-utils.version}</version>
+            </dependency>
+        </dependencies>
+    </dependencyManagement>
 
     <dependencies>
         <!-- Maven Plugin API -->

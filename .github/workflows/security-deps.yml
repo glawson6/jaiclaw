@@ -21,8 +21,43 @@ on:
     branches: [main]
     paths:
       - '**/pom.xml'
+      - '.security/**'
+      - 'scripts/osv-check.py'
+      - '.github/workflows/security-deps.yml'
 
 jobs:
+  # Keyless and current to the day: queries OSV.dev for every third-party Maven coordinate the
+  # reactor resolves. It does not depend on the NVD feed, so it keeps working when NVD_API_KEY is
+  # missing or the NVD database is stale (it found CVE-2026-142242 in JJWT that a five-month-old
+  # NVD cache could not). Accepted risks live in .security/osv-ignore.json with a reason and a
+  # review date; an entry stops counting when it expires or when OSV lists a fixed version.
+  osv-check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Java 21
+        uses: actions/setup-java@v4
+        with:
+          java-version: '21'
+          distribution: 'temurin'
+          cache: 'maven'
+
+      # install, not just dependency:list: modules that depend on reactor siblings need them
+      # resolvable, and a partial list would under-report. The script also refuses a run that
+      # saw fewer than 400 coordinates.
+      - name: Resolve dependencies
+        run: |
+          ./mvnw install -DskipTests -B -q
+          ./mvnw -B dependency:list > deplist.log
+        env:
+          MAVEN_OPTS: '-Xmx2g'
+
+      - name: Query OSV.dev
+        run: python3 scripts/osv-check.py deplist.log --ignore .security/osv-ignore.json
+
   dep-check:
     runs-on: ubuntu-latest
     timeout-minutes: 60
@@ -36,6 +71,18 @@ jobs:
           java-version: '21'
           distribution: 'temurin'
           cache: 'maven'
+
+      # Without a key the plugin aborts on the first artifact and still exits 0, so check up
+      # front and say why. Get a key at https://nvd.nist.gov/developers/request-an-api-key and
+      # store it with `gh secret set NVD_API_KEY`. The osv-check job above runs either way.
+      - name: Require NVD_API_KEY
+        run: |
+          if [ -z "$NVD_API_KEY" ]; then
+            echo "::error::NVD_API_KEY secret is not set — the NVD scan cannot run. The keyless osv-check job still covers the reactor."
+            exit 1
+          fi
+        env:
+          NVD_API_KEY: ${{ secrets.NVD_API_KEY }}
 
       - name: Compile reactor
         run: ./mvnw install -DskipTests -B

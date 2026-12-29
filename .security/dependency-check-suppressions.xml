@@ -462,23 +462,6 @@
 
     <suppress>
         <notes><![CDATA[
-        NOT REACHABLE: CVE-2025-67030 (8.8) is a directory traversal in
-        org.codehaus.plexus.util.Expand#extractFile — archive extraction.
-        plexus-utils 3.5.1 reaches JaiClaw only as a *provided*-scope
-        transitive of maven-plugin-api 3.9.8 in jaiclaw-maven-plugin, i.e.
-        it is supplied by the Maven runtime at build time and is never
-        packaged into or shipped with any JaiClaw artifact. Verified
-        2026-09-08: none of the five Mojos (Analyze, Scaffold,
-        VerifyDeploy, ComplianceReport, Catalog) reference plexus Expand or
-        perform archive extraction. Re-evaluate if the plugin ever gains
-        an unpack step; the fix is plexus-utils >= 4.0.1.
-        ]]></notes>
-        <packageUrl regex="true">^pkg:maven/org\.codehaus\.plexus/plexus-utils@.*$</packageUrl>
-        <cve>CVE-2025-67030</cve>
-    </suppress>
-
-    <suppress>
-        <notes><![CDATA[
         FALSE POSITIVE (wrong artifact + already-patched version):
         CVE-2026-23907 (5.3) and CVE-2026-33929 (4.3) are path-traversal
         flaws in the *ExtractEmbeddedFiles example*, which ships in
