@@ -926,7 +926,14 @@ The gateway protects `/api/chat` and `/mcp/**` endpoints with API key authentica
 |------|-------------|
 | `api-key` (default) | Requests must include `X-API-Key` header with a valid key |
 | `jwt` | Requests must include a valid JWT `Authorization: Bearer <token>` header |
-| `none` | No authentication — **development only** |
+| `none` | No authentication — **local demos only**. WARN banner at startup; refused on a non-loopback bind unless `jaiclaw.security.allow-none-on-public-bind=true`; refused outright when `jaiclaw.security.production=true` |
+
+**1.5.0:** `jaiclaw-spring-boot-starter` depends on `jaiclaw-security`, so every
+servlet web app built on the starter (not only the gateway app) gets `api-key`
+mode unless it configures another. Non-web apps (shell, CLI, batch pipelines)
+install no filter chain. Set `jaiclaw.security.production=true` in production
+environments so a stray `mode: none` fails the deployment instead of serving
+unauthenticated traffic.
 
 ### API Key Resolution
 
@@ -976,7 +983,18 @@ SPRING_PROFILES_ACTIVE=security-hardened ./start.sh local
 | `jaiclaw.security.timing-safe-api-key` | `false` | Constant-time API key comparison via `MessageDigest.isEqual()` |
 | `jaiclaw.gateway.admin.estop.endpoint-enabled` + `role` | `false` / blank | **1.3.0.** `/actuator/jaiclaw-estop` is off by default; its POST is role-guarded and a blank role **denies**. `bin/jaiclaw pause\|resume` needs no HTTP surface |
 
-Two related 1.3.0 behaviours that are not flags: a tool floored to `PROMPT_ALWAYS` with no `ToolApprovalHandler` registered is **denied**, not executed (opt in to the chat handler with `jaiclaw.approval.chat.enabled=true` — see [BUDGETS-AND-GUARDS.md](BUDGETS-AND-GUARDS.md)), and `jaiclaw.security.default-tool-profile` still defaults to `FULL` with a startup warning; set it to `MINIMAL` explicitly now — the default flips in 1.5.0 (built for 1.4.0, held back to keep that release additive).
+Two related 1.3.0 behaviours that are not flags: a tool floored to `PROMPT_ALWAYS` with no `ToolApprovalHandler` registered is **denied**, not executed (opt in to the chat handler with `jaiclaw.approval.chat.enabled=true` — see [BUDGETS-AND-GUARDS.md](BUDGETS-AND-GUARDS.md)), and — since 1.5.0 — `jaiclaw.security.default-tool-profile` defaults to `MINIMAL` (it was `FULL` through 1.4.x). The request profile bounds the agent's configured tool set, so gateway, channel, pipeline and Camel traffic without an authenticated profile sees only `MINIMAL` tools. Setting it to `FULL` restores the old behaviour and logs a WARN.
+
+### Command execution (1.5.0)
+
+| Property | Default | Description |
+|----------|---------|-------------|
+| `jaiclaw.tools.exec.allow-shell-syntax` | `false` | `shell_exec` splits the command into arguments (single/double quotes and backslash escapes honoured; unbalanced quotes refused) and executes the program directly. Pipes, redirects, `;`/`&&`/`\|\|`, `$VAR`, `$(...)`, backticks, globbing, `~`, newlines and `sh -c '...'` are refused with a tool error naming this property. `true` runs the command through `sh -c` as 1.4.x did; the exec `policy` still applies and a WARN is logged |
+| `jaiclaw.tools.exec.policy` | `deny-dangerous` | Unchanged. `deny-dangerous` now also rejects newlines. In `allowlist` mode the parsed program name must be on the list too |
+| `jaiclaw.tools.exec.kubectl.policy` | `read-only` | Was `unrestricted`. `read-only` permits `get`, `describe`, `logs`, `top`, `explain`, `api-resources`, `api-versions`, `version`, and `config current-context\|get-contexts\|get-clusters\|view` (no `--raw`/`--flatten`). `allowlist` permits `allowed-verbs`; `unrestricted` (explicit opt-in, WARN at startup) permits any verb. `kubectl_exec` never uses a shell, and shell syntax is refused in every policy |
+
+Setting a single `jaiclaw.tools.exec.*` key no longer resets the others: an
+unset `policy`, `max-timeout` or `blocked-patterns` keeps its default.
 
 ### Rate limiting
 
