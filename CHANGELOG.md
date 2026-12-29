@@ -13,9 +13,26 @@ hints, full lists of new examples), see `releases/release-X.Y.Z.md`.
 
 Next on the `1.5.0-SNAPSHOT` line. Owed: **`jaiclaw.security.default-tool-profile`
 flips `FULL` → `MINIMAL`** (built and verified for 1.4.0, held back to keep 1.4.0
-additive — see the release notes); Spring AI 2.0.3 once the Embabel e2e trial
-passes; Part E Logto adapter; per-tool OAuth scopes; the A2A / checkpoint scope
-in `docs/issues/IMPLEMENTATION-PLAN-1.3.0.md`.
+additive — see the release notes); Spring AI 2.0.4 with Embabel 1.5.6 (built on
+Spring AI 2.0.3) once the Embabel e2e trial passes; Part E Logto adapter; per-tool
+OAuth scopes; the A2A / checkpoint scope in `docs/issues/IMPLEMENTATION-PLAN-1.3.0.md`.
+
+### Security
+
+- **Spring Boot 4.1.3 → 4.1.4** for the Spring advisories of 2026-12-17: Spring
+  Framework 7.0.12 (CVE-2026-123897 data-binder DoS, CVE-2026-123889, -123896,
+  -59451), Spring Security 7.1.4 (CVE-2026-59402, -59421, -59423, -59448, -59458,
+  -59459) and Micrometer 1.17.4, plus Netty 4.2.22, Tomcat 11.0.30 and Jackson 3.1.9.
+- **Spring Cloud 2025.1.4 → 2025.1.6**: Spring Cloud Commons 5.0.6
+  (CVE-2026-123883) and Config 5.0.8 (CVE-2026-59447, -59453).
+- **Spring Shell 4.0.3 → 4.0.4**, which brings jline 3.30.17 and closes the
+  jline ReDoS (CVE-2026-77420) on the Spring Shell path.
+- **JWT tokens are screened before JJWT parses them.** JJWT through 0.13.0 inflates
+  compressed tokens without a limit (CVE-2026-142242) and has no fixed release.
+  `JwtTokenValidator` now refuses anything that is not an uncompressed compact JWS
+  of at most 16 KiB: JWE, `zip` headers and oversized tokens never reach the parser.
+- Pipeline Studio frontend: jsdom 25 → 31 and lockfile fixes for cross-spawn and
+  ws (dev and test tooling only; nothing in the shipped bundle). `npm audit` is 0.
 
 ### Fixed
 
