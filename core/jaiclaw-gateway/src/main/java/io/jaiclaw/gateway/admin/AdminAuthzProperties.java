@@ -13,8 +13,10 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
  * jaiclaw.gateway.admin.roles.admin: JAICLAW_ADMIN   # opt-in to real gating
  * }</pre>
  *
- * <p>The default is blank ({@code ""}) — the check short-circuits to
- * "any authenticated principal". This preserves backward-compatibility for
+ * <p>The default is blank ({@code ""}), which means "any authenticated
+ * principal" — never "anyone": anonymous callers, including every caller under
+ * {@code jaiclaw.security.mode=none}, are denied (1.5.0, SEV-005; before 1.5.0 a
+ * blank role also admitted anonymous callers). This preserves backward-compatibility for
  * api-key deployments whose principals have no granted authorities. Adopters
  * opt in by setting the role explicitly and ensuring their auth layer grants
  * a matching authority. When Spring Security is absent from the classpath,

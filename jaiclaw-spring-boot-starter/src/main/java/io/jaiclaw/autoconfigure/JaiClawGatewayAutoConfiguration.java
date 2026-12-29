@@ -540,5 +540,24 @@ public class JaiClawGatewayAutoConfiguration {
                 io.jaiclaw.gateway.admin.AdminAuthzProperties properties) {
             return new io.jaiclaw.gateway.admin.AdminAuthzExpressions(properties.roles());
         }
+
+        /**
+         * Startup WARN when the admin role gate cannot be enforced (method
+         * security inactive → admin endpoints open) or can never pass
+         * ({@code jaiclaw.security.mode=none} → every caller anonymous → 403).
+         * SEV-005.
+         */
+        @Bean
+        public io.jaiclaw.config.security.MethodSecurityGateCheck adminMethodSecurityGateCheck(
+                org.springframework.beans.factory.ListableBeanFactory beanFactory) {
+            return new io.jaiclaw.config.security.MethodSecurityGateCheck(
+                    io.jaiclaw.gateway.admin.AdminController.class, List.of(
+                            "GET /admin/sessions[/{key}]",
+                            "DELETE /admin/sessions/{key}",
+                            "GET /admin/channels",
+                            "POST /admin/channels/{channelId}/restart",
+                            "GET /admin/tools",
+                            "GET /admin/metrics"), beanFactory);
+        }
     }
 }

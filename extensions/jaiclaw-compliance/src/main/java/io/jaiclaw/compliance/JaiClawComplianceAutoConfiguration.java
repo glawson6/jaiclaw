@@ -16,6 +16,7 @@ import io.jaiclaw.compliance.gdpr.InMemoryConsentManager;
 import io.jaiclaw.compliance.gdpr.InMemoryObjectionService;
 import io.jaiclaw.compliance.gdpr.RegexPromptRedactor;
 import io.jaiclaw.config.ModelsProperties;
+import io.jaiclaw.config.security.MethodSecurityGateCheck;
 import io.jaiclaw.core.gdpr.ConsentManager;
 import io.jaiclaw.core.gdpr.DataSubjectErasureSpi;
 import io.jaiclaw.core.gdpr.DataSubjectExportService;
@@ -24,6 +25,7 @@ import io.jaiclaw.core.gdpr.PrivacyNoticeService;
 import io.jaiclaw.core.gdpr.ProcessorMetadataExporter;
 import io.jaiclaw.core.gdpr.PromptRedactor;
 import io.jaiclaw.core.gdpr.RopaGenerator;
+import org.springframework.beans.factory.ListableBeanFactory;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.boot.autoconfigure.AutoConfiguration;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnClass;
@@ -31,6 +33,8 @@ import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.annotation.Bean;
+
+import java.util.List;
 
 /**
  * Auto-config for the compliance module. All beans are gated on effective
@@ -55,6 +59,20 @@ public class JaiClawComplianceAutoConfiguration {
     @ConditionalOnMissingBean(GdprAuthzExpressions.class)
     public GdprAuthzExpressions gdprAuthzExpressions(GdprAuthzProperties properties) {
         return new GdprAuthzExpressions(properties.roles());
+    }
+
+    /**
+     * Startup WARN when the {@code GdprController} role gate cannot be
+     * enforced (method security inactive → erasure open) or can never pass
+     * ({@code jaiclaw.security.mode=none} → every caller anonymous → 403).
+     * Reports nothing when the controller is not registered. SEV-005.
+     */
+    @Bean
+    @ConditionalOnClass(name = "org.springframework.web.bind.annotation.RestController")
+    public MethodSecurityGateCheck gdprMethodSecurityGateCheck(ListableBeanFactory beanFactory) {
+        return new MethodSecurityGateCheck(io.jaiclaw.compliance.gdpr.GdprController.class, List.of(
+                "GET /api/gdpr/export/{dataSubjectId}",
+                "DELETE /api/gdpr/subject/{dataSubjectId}"), beanFactory);
     }
 
     /**

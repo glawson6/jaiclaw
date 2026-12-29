@@ -85,9 +85,10 @@ public record PipelineAuthoringProperties(
     /**
      * Spring Security authority names mapped onto the four Studio roles.
      * <p>
-     * Absent (blank) authority means no method-level enforcement — the
-     * endpoint still requires an authenticated principal (per the app's
-     * chain) but any authenticated caller may invoke it. The defaults
+     * Absent (blank) authority means "any authenticated principal" —
+     * never "anyone": anonymous callers, including every caller under
+     * {@code jaiclaw.security.mode=none}, are denied (1.5.0, SEV-005;
+     * before 1.5.0 a blank role also admitted anonymous callers). The defaults
      * are intentionally blank so that turning on {@code @EnableMethodSecurity}
      * does not break existing api-key deployments whose principals have
      * no granted authorities. Adopters opt in to role gating by setting

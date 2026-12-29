@@ -25,11 +25,11 @@ import org.springframework.web.bind.annotation.RestController;
  *
  * <p>Method-level {@code @PreAuthorize} on both endpoints delegates to
  * {@link GdprAuthzExpressions#operator()}, which checks the role named by
- * {@code jaiclaw.compliance.gdpr.roles.operator} (default
- * {@code GDPR_OPERATOR}). Setting the role to blank short-circuits to
- * "any authenticated principal" — useful during initial rollout. When
- * Spring Security is absent from the classpath, {@code @PreAuthorize} is
- * silently inert and the controller behaves as it did pre-1.1.0.
+ * {@code jaiclaw.compliance.gdpr.roles.operator} (default blank). A blank
+ * role means "any authenticated principal"; anonymous callers are always
+ * denied (1.5.0, SEV-005). When method security is inactive (Spring Security
+ * absent, or no {@code @EnableMethodSecurity}) {@code @PreAuthorize} is
+ * silently inert and a startup WARN names these routes as open.
  *
  * <p>Rate-limiting still belongs at the gateway layer and isn't wired here.
  * Adopters SHOULD front this controller with rate-limiter middleware

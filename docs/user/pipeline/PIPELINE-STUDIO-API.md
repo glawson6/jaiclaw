@@ -286,11 +286,22 @@ jaiclaw:
 | `POST /drafts/{id}/redeploy` | `deployer` |
 | `POST /drafts/{id}/test-run` | `author` |
 
-Adopters without Spring Security on the classpath: the annotations
-are inert — every endpoint reaches the handler. Adopters with
-Spring Security but no role config: any authenticated principal may
-invoke every endpoint (the check short-circuits when the mapped
-authority string is blank).
+The roles default to blank. A blank role means **any authenticated
+principal** — never "anyone". Since 1.5.0 (SEV-005) the check always
+consults the `SecurityContext` first: no principal, an unauthenticated
+token, or an `AnonymousAuthenticationToken` is denied whatever the role
+config. Before 1.5.0 a blank role returned `true` before looking at the
+caller, so anonymous callers could deploy routes.
+
+| Setup | Result |
+|---|---|
+| `jaiclaw.security.mode=api-key` / `jwt` / `oidc`, blank role | any authenticated caller passes |
+| same, role set | caller must hold that authority |
+| `jaiclaw.security.mode=none` | every caller is anonymous → **403 on every Studio endpoint** |
+| method security inactive (Spring Security absent, or no `@EnableMethodSecurity`) | annotations inert — endpoints open; a startup WARN lists them |
+
+The startup WARN (logger `io.jaiclaw.config.security.MethodSecurityGateCheck`)
+fires in the last two rows, naming the affected routes.
 
 ### URI-scheme allowlist
 

@@ -1,6 +1,7 @@
 package io.jaiclaw.pipeline.authoring;
 
 import io.jaiclaw.channel.ChannelRegistry;
+import io.jaiclaw.config.security.MethodSecurityGateCheck;
 import io.jaiclaw.core.tenant.TenantGuard;
 import io.jaiclaw.core.tenant.TenantProperties;
 import io.jaiclaw.pipeline.AgentStageProcessor;
@@ -19,6 +20,7 @@ import io.jaiclaw.pipeline.tracking.PipelineExecutionTracker;
 import io.jaiclaw.pipeline.validation.PipelineValidator;
 import io.jaiclaw.plugin.HookRunner;
 import org.apache.camel.CamelContext;
+import org.springframework.beans.factory.ListableBeanFactory;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.boot.autoconfigure.AutoConfiguration;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnBean;
@@ -30,6 +32,8 @@ import org.springframework.context.ApplicationContext;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.context.annotation.Bean;
 import org.springframework.web.servlet.DispatcherServlet;
+
+import java.util.List;
 
 /**
  * Auto-configuration for the Pipeline Studio authoring plane
@@ -99,6 +103,34 @@ public class JaiClawPipelineAuthoringAutoConfiguration {
     @ConditionalOnMissingBean(name = "pipelineAuthzExpressions")
     public PipelineAuthzExpressions pipelineAuthzExpressions(PipelineAuthoringProperties props) {
         return new PipelineAuthzExpressions(props.roles());
+    }
+
+    /**
+     * Startup WARN when the Studio role gates cannot be enforced (method
+     * security inactive → routes open) or can never pass
+     * ({@code jaiclaw.security.mode=none} → every caller anonymous → 403).
+     * SEV-005.
+     */
+    @Bean
+    public MethodSecurityGateCheck pipelineStudioMethodSecurityGateCheck(ListableBeanFactory beanFactory) {
+        return new MethodSecurityGateCheck(PipelineStudioController.class, List.of(
+                "GET /api/pipeline-studio/drafts[/{id}[/yaml|/variables]]",
+                "POST|PUT|DELETE /api/pipeline-studio/drafts[/{id}]",
+                "POST /api/pipeline-studio/drafts/{id}/validate",
+                "POST /api/pipeline-studio/validate",
+                "POST /api/pipeline-studio/import",
+                "GET /api/pipeline-studio/catalog",
+                "GET /api/pipeline-studio/schema"), beanFactory);
+    }
+
+    /** As {@link #pipelineStudioMethodSecurityGateCheck}, for the hot-deploy endpoints. */
+    @Bean
+    public MethodSecurityGateCheck pipelineDeploymentMethodSecurityGateCheck(ListableBeanFactory beanFactory) {
+        return new MethodSecurityGateCheck(PipelineDeploymentController.class, List.of(
+                "POST /api/pipeline-studio/drafts/{id}/deploy",
+                "POST /api/pipeline-studio/drafts/{id}/undeploy",
+                "POST /api/pipeline-studio/drafts/{id}/redeploy",
+                "POST /api/pipeline-studio/drafts/{id}/test-run"), beanFactory);
     }
 
     @Bean

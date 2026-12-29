@@ -1,5 +1,6 @@
 package io.jaiclaw.gateway.admin;
 
+import org.springframework.security.authentication.AnonymousAuthenticationToken;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.GrantedAuthority;
 import org.springframework.security.core.context.SecurityContextHolder;
@@ -13,18 +14,19 @@ import java.util.Objects;
  * Bean is registered as {@code adminAuthzExpressions} — that's the exact
  * name the {@code @PreAuthorize} expression uses.
  *
- * <p><b>Degraded-mode behaviour</b>:
+ * <p><b>Decision table</b> (1.5.0, SEV-005):
  * <ul>
- *   <li>If Spring Security is not on the classpath, the {@code @PreAuthorize}
- *       annotation is silently inert — this bean's methods are never invoked
- *       and any authenticated principal that passes the filter chain reaches
- *       the endpoint.</li>
- *   <li>If Spring Security IS on the classpath but the role config value is
- *       blank (the default), the check short-circuits to {@code true} —
- *       authenticated principals may invoke regardless of authority.</li>
- *   <li>If the role is set and no principal is authenticated, deny.</li>
- *   <li>If the role is set and the authenticated principal lacks the role,
+ *   <li>No principal, an unauthenticated principal, or an
+ *       {@code AnonymousAuthenticationToken} — deny, whatever the role config.
+ *       Under {@code jaiclaw.security.mode=none} every caller is anonymous, so
+ *       the admin endpoints answer 403.</li>
+ *   <li>Role blank (the default) and an authenticated principal — allow.</li>
+ *   <li>Role set and the authenticated principal holds it — allow; lacks it —
  *       deny.</li>
+ *   <li>Method security inactive (Spring Security absent, or present without
+ *       {@code @EnableMethodSecurity}) — the {@code @PreAuthorize} annotation is
+ *       inert and this bean is never invoked. {@code MethodSecurityGateCheck}
+ *       logs a startup WARN naming the routes that are open in that case.</li>
  * </ul>
  */
 public class AdminAuthzExpressions {
@@ -37,15 +39,33 @@ public class AdminAuthzExpressions {
 
     /** Authorises all destructive and read admin endpoints. */
     public boolean admin() {
-        return hasAuthorityOrBlank(roles.admin());
+        return isAuthorized(roles.admin());
     }
 
-    private static boolean hasAuthorityOrBlank(String authority) {
-        if (authority == null || authority.isBlank()) return true;
+    /**
+     * True when the current principal is a real, authenticated caller and —
+     * when {@code authority} is non-blank — holds that authority.
+     *
+     * <p>A blank authority means "any authenticated principal", never "anyone".
+     * Before 1.5.0 the blank check returned {@code true} before the
+     * {@code SecurityContext} was consulted, which admitted anonymous callers
+     * (SEV-005). An {@link AnonymousAuthenticationToken} — what Spring Security's
+     * anonymous filter installs under {@code jaiclaw.security.mode=none} and on
+     * {@code permitAll} routes — reports {@code isAuthenticated() == true}, so it
+     * is rejected explicitly.
+     */
+    static boolean isAuthorized(String authority) {
         Authentication auth = SecurityContextHolder.getContext().getAuthentication();
-        if (auth == null || !auth.isAuthenticated()) return false;
-        for (GrantedAuthority a : auth.getAuthorities()) {
-            if (Objects.equals(a.getAuthority(), authority)) return true;
+        if (auth == null || !auth.isAuthenticated() || auth instanceof AnonymousAuthenticationToken) {
+            return false;
+        }
+        if (authority == null || authority.isBlank()) {
+            return true;
+        }
+        for (GrantedAuthority granted : auth.getAuthorities()) {
+            if (Objects.equals(granted.getAuthority(), authority)) {
+                return true;
+            }
         }
         return false;
     }

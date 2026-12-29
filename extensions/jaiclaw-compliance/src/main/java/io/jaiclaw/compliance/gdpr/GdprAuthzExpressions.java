@@ -1,5 +1,6 @@
 package io.jaiclaw.compliance.gdpr;
 
+import org.springframework.security.authentication.AnonymousAuthenticationToken;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.GrantedAuthority;
 import org.springframework.security.core.context.SecurityContextHolder;
@@ -16,19 +17,19 @@ import java.util.Objects;
  * Bean is registered as {@code gdprAuthzExpressions} — that's the exact
  * name every {@code @PreAuthorize} expression uses.
  *
- * <p><b>Degraded-mode behaviour</b> (mirrors {@code PipelineAuthzExpressions}):
+ * <p><b>Decision table</b> (1.5.0, SEV-005; mirrors {@code PipelineAuthzExpressions}):
  * <ul>
- *   <li>If Spring Security is not on the classpath, the {@code @PreAuthorize}
- *       annotations are silently inert — this bean's methods are never
- *       invoked. The controller behaves as it did pre-1.1.0 (any authenticated
- *       principal passes).</li>
- *   <li>If Spring Security IS on the classpath but the role config value
- *       is blank, the check short-circuits to {@code true} — authenticated
- *       principals may invoke regardless of authority. Adopter escape hatch
- *       while designing the role hierarchy.</li>
- *   <li>If the role is set and no principal is authenticated, deny.</li>
- *   <li>If the role is set and the authenticated principal lacks the role,
+ *   <li>No principal, an unauthenticated principal, or an
+ *       {@code AnonymousAuthenticationToken} — deny, whatever the role config.
+ *       Under {@code jaiclaw.security.mode=none} every caller is anonymous, so
+ *       the export and erasure endpoints answer 403.</li>
+ *   <li>Role blank (the default) and an authenticated principal — allow.</li>
+ *   <li>Role set and the authenticated principal holds it — allow; lacks it —
  *       deny.</li>
+ *   <li>Method security inactive (Spring Security absent, or present without
+ *       {@code @EnableMethodSecurity}) — the {@code @PreAuthorize} annotations
+ *       are inert and this bean is never invoked. {@code MethodSecurityGateCheck}
+ *       logs a startup WARN naming the routes that are open in that case.</li>
  * </ul>
  */
 public class GdprAuthzExpressions {
@@ -41,15 +42,33 @@ public class GdprAuthzExpressions {
 
     /** Authorises Article 15 (export) and Article 17 (erasure) endpoints. */
     public boolean operator() {
-        return hasAuthorityOrBlank(roles.operator());
+        return isAuthorized(roles.operator());
     }
 
-    private static boolean hasAuthorityOrBlank(String authority) {
-        if (authority == null || authority.isBlank()) return true;
+    /**
+     * True when the current principal is a real, authenticated caller and —
+     * when {@code authority} is non-blank — holds that authority.
+     *
+     * <p>A blank authority means "any authenticated principal", never "anyone".
+     * Before 1.5.0 the blank check returned {@code true} before the
+     * {@code SecurityContext} was consulted, which admitted anonymous callers
+     * (SEV-005). An {@link AnonymousAuthenticationToken} — what Spring Security's
+     * anonymous filter installs under {@code jaiclaw.security.mode=none} and on
+     * {@code permitAll} routes — reports {@code isAuthenticated() == true}, so it
+     * is rejected explicitly.
+     */
+    static boolean isAuthorized(String authority) {
         Authentication auth = SecurityContextHolder.getContext().getAuthentication();
-        if (auth == null || !auth.isAuthenticated()) return false;
-        for (GrantedAuthority a : auth.getAuthorities()) {
-            if (Objects.equals(a.getAuthority(), authority)) return true;
+        if (auth == null || !auth.isAuthenticated() || auth instanceof AnonymousAuthenticationToken) {
+            return false;
+        }
+        if (authority == null || authority.isBlank()) {
+            return true;
+        }
+        for (GrantedAuthority granted : auth.getAuthorities()) {
+            if (Objects.equals(granted.getAuthority(), authority)) {
+                return true;
+            }
         }
         return false;
     }

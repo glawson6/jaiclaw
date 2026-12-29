@@ -171,7 +171,8 @@ first. These are the framework's defaults **without** the `soc2` profile.
   signature verification is opt-in via `SPRING_PROFILES_ACTIVE=security-hardened`
   — enable it.
 - **`AdminController` and `GdprController` default their role to `""`**, which
-  `hasAuthorityOrBlank` treats as "any authenticated principal". Set
+  means "any authenticated principal" (anonymous callers are denied since 1.5.0;
+  before that a blank role admitted them too). Set
   `jaiclaw.gateway.admin.roles.admin` and
   `jaiclaw.compliance.gdpr.roles.operator` explicitly.
 - **Upgrade note.** Releases before 1.2.0 had a tenant-isolation defect in which

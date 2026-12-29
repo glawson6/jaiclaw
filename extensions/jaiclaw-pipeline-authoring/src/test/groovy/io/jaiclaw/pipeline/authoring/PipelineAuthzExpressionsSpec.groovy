@@ -1,5 +1,6 @@
 package io.jaiclaw.pipeline.authoring
 
+import org.springframework.security.authentication.AnonymousAuthenticationToken
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken
 import org.springframework.security.core.authority.SimpleGrantedAuthority
 import org.springframework.security.core.context.SecurityContextHolder
@@ -48,7 +49,7 @@ class PipelineAuthzExpressionsSpec extends Specification {
         PipelineAuthoringProperties.Roles.DEFAULT.runner() == ""
     }
 
-    def "blank role config short-circuits to true for authenticated principals"() {
+    def "blank role config allows any authenticated principal"() {
         given:
         PipelineAuthoringProperties.Roles blank = new PipelineAuthoringProperties.Roles(
                 "", "", "", "")
@@ -63,18 +64,51 @@ class PipelineAuthzExpressionsSpec extends Specification {
         permissive.runner()
     }
 
-    def "blank role still denies unauthenticated principals — wait, it short-circuits"() {
-        // Design intent: blank role = "no method-level check", which
-        // means we don't consult authentication at all. Endpoint
-        // authentication is the app's Spring Security chain's job.
+    def "blank role denies unauthenticated callers (SEV-005 — blank means any AUTHENTICATED principal)"() {
         given:
-        PipelineAuthoringProperties.Roles blank = new PipelineAuthoringProperties.Roles(
-                "", "", "", "")
-        PipelineAuthzExpressions permissive = new PipelineAuthzExpressions(blank)
+        PipelineAuthzExpressions blankRoles = new PipelineAuthzExpressions(
+                new PipelineAuthoringProperties.Roles("", "", "", ""))
         SecurityContextHolder.clearContext()
 
         expect:
-        permissive.viewer()
+        !blankRoles.viewer()
+        !blankRoles.author()
+        !blankRoles.deployer()
+        !blankRoles.runner()
+    }
+
+    def "blank role denies the anonymous token installed under mode=none / permitAll"() {
+        given:
+        PipelineAuthzExpressions blankRoles = new PipelineAuthzExpressions(PipelineAuthoringProperties.Roles.DEFAULT)
+        AnonymousAuthenticationToken anonymous = new AnonymousAuthenticationToken(
+                "key", "anonymousUser", [new SimpleGrantedAuthority("ROLE_ANONYMOUS")])
+        SecurityContextHolder.context.authentication = anonymous
+
+        expect: "the anonymous token claims to be authenticated, and must still be refused"
+        anonymous.isAuthenticated()
+        !blankRoles.viewer()
+        !blankRoles.author()
+        !blankRoles.deployer()
+        !blankRoles.runner()
+    }
+
+    def "configured roles deny the anonymous token even when it carries the authority"() {
+        given:
+        SecurityContextHolder.context.authentication = new AnonymousAuthenticationToken(
+                "key", "anonymousUser", [new SimpleGrantedAuthority("ROLE_PIPELINE_DEPLOYER")])
+
+        expect:
+        !authz.deployer()
+    }
+
+    def "blank role denies a principal whose token is not authenticated"() {
+        given:
+        PipelineAuthzExpressions blankRoles = new PipelineAuthzExpressions(PipelineAuthoringProperties.Roles.DEFAULT)
+        SecurityContextHolder.context.authentication =
+                UsernamePasswordAuthenticationToken.unauthenticated("alice", "pw")
+
+        expect:
+        !blankRoles.deployer()
     }
 
     def "null roles fall back to blank DEFAULT (any authenticated caller passes)"() {
@@ -86,6 +120,6 @@ class PipelineAuthzExpressionsSpec extends Specification {
 
         expect:
         withNull.author()
-        withNull.deployer()  // Blank DEFAULT.deployer short-circuits to true
+        withNull.deployer()  // Blank DEFAULT.deployer allows any authenticated principal
     }
 }

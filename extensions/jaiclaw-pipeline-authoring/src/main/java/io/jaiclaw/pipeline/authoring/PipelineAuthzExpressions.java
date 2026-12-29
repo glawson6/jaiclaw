@@ -1,5 +1,6 @@
 package io.jaiclaw.pipeline.authoring;
 
+import org.springframework.security.authentication.AnonymousAuthenticationToken;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.GrantedAuthority;
 import org.springframework.security.core.context.SecurityContextHolder;
@@ -17,14 +18,21 @@ import java.util.Objects;
  * config keys. Bean is registered as {@code pipelineAuthzExpressions} —
  * that's the exact name every {@code @PreAuthorize} expression uses.
  *
- * <p><b>Degraded-mode behaviour.</b> If Spring Security is not on the
- * classpath, none of these methods are ever invoked (the annotation
- * expressions themselves are inert — Spring silently skips them).
- * If Spring Security IS on the classpath but the role config value
- * is blank, the check short-circuits to {@code true} — i.e. authenticated
- * principals may invoke the endpoint regardless of authority. This is
- * intentional: it lets adopters roll out the module without immediately
- * having to design the role hierarchy.
+ * <p><b>Decision table</b> (1.5.0, SEV-005):
+ * <ul>
+ *   <li>No principal, an unauthenticated principal, or an
+ *       {@code AnonymousAuthenticationToken} — deny, whatever the role config.
+ *       Under {@code jaiclaw.security.mode=none} every caller is anonymous, so
+ *       the Studio endpoints answer 403.</li>
+ *   <li>Role blank (the default) and an authenticated principal — allow. This
+ *       lets adopters roll the module out before designing a role hierarchy.</li>
+ *   <li>Role set and the authenticated principal holds it — allow; lacks it —
+ *       deny.</li>
+ *   <li>Method security inactive (Spring Security absent, or present without
+ *       {@code @EnableMethodSecurity}) — the annotations are inert and none of
+ *       these methods is invoked. {@code MethodSecurityGateCheck} logs a startup
+ *       WARN naming the routes that are open in that case.</li>
+ * </ul>
  */
 public class PipelineAuthzExpressions {
 
@@ -34,17 +42,35 @@ public class PipelineAuthzExpressions {
         this.roles = roles == null ? PipelineAuthoringProperties.Roles.DEFAULT : roles;
     }
 
-    public boolean viewer()   { return hasAuthorityOrBlank(roles.viewer()); }
-    public boolean author()   { return hasAuthorityOrBlank(roles.author()); }
-    public boolean deployer() { return hasAuthorityOrBlank(roles.deployer()); }
-    public boolean runner()   { return hasAuthorityOrBlank(roles.runner()); }
+    public boolean viewer()   { return isAuthorized(roles.viewer()); }
+    public boolean author()   { return isAuthorized(roles.author()); }
+    public boolean deployer() { return isAuthorized(roles.deployer()); }
+    public boolean runner()   { return isAuthorized(roles.runner()); }
 
-    private static boolean hasAuthorityOrBlank(String authority) {
-        if (authority == null || authority.isBlank()) return true;
+    /**
+     * True when the current principal is a real, authenticated caller and —
+     * when {@code authority} is non-blank — holds that authority.
+     *
+     * <p>A blank authority means "any authenticated principal", never "anyone".
+     * Before 1.5.0 the blank check returned {@code true} before the
+     * {@code SecurityContext} was consulted, which admitted anonymous callers
+     * (SEV-005). An {@link AnonymousAuthenticationToken} — what Spring Security's
+     * anonymous filter installs under {@code jaiclaw.security.mode=none} and on
+     * {@code permitAll} routes — reports {@code isAuthenticated() == true}, so it
+     * is rejected explicitly.
+     */
+    static boolean isAuthorized(String authority) {
         Authentication auth = SecurityContextHolder.getContext().getAuthentication();
-        if (auth == null || !auth.isAuthenticated()) return false;
-        for (GrantedAuthority a : auth.getAuthorities()) {
-            if (Objects.equals(a.getAuthority(), authority)) return true;
+        if (auth == null || !auth.isAuthenticated() || auth instanceof AnonymousAuthenticationToken) {
+            return false;
+        }
+        if (authority == null || authority.isBlank()) {
+            return true;
+        }
+        for (GrantedAuthority granted : auth.getAuthorities()) {
+            if (Objects.equals(granted.getAuthority(), authority)) {
+                return true;
+            }
         }
         return false;
     }

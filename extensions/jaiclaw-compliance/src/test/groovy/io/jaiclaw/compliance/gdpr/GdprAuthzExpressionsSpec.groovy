@@ -1,5 +1,6 @@
 package io.jaiclaw.compliance.gdpr
 
+import org.springframework.security.authentication.AnonymousAuthenticationToken
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken
 import org.springframework.security.core.authority.SimpleGrantedAuthority
 import org.springframework.security.core.context.SecurityContextHolder
@@ -47,7 +48,7 @@ class GdprAuthzExpressionsSpec extends Specification {
         !authz.operator()
     }
 
-    def "blank role config short-circuits to true for authenticated principals"() {
+    def "blank role config allows any authenticated principal"() {
         given:
         GdprAuthzProperties.Roles blank = new GdprAuthzProperties.Roles("")
         GdprAuthzExpressions permissive = new GdprAuthzExpressions(blank)
@@ -58,14 +59,44 @@ class GdprAuthzExpressionsSpec extends Specification {
         permissive.operator()
     }
 
-    def "blank role short-circuits even for unauthenticated principals (endpoint auth is the chain's job)"() {
+    def "blank role denies unauthenticated callers (SEV-005 — blank means any AUTHENTICATED principal)"() {
         given:
-        GdprAuthzProperties.Roles blank = new GdprAuthzProperties.Roles("")
-        GdprAuthzExpressions permissive = new GdprAuthzExpressions(blank)
+        GdprAuthzExpressions blankRole = new GdprAuthzExpressions(new GdprAuthzProperties.Roles(""))
         SecurityContextHolder.clearContext()
 
         expect:
-        permissive.operator()
+        !blankRole.operator()
+    }
+
+    def "blank role denies the anonymous token installed under mode=none / permitAll"() {
+        given:
+        GdprAuthzExpressions blankRole = new GdprAuthzExpressions(GdprAuthzProperties.Roles.DEFAULT)
+        AnonymousAuthenticationToken anonymous = new AnonymousAuthenticationToken(
+                "key", "anonymousUser", [new SimpleGrantedAuthority("ROLE_ANONYMOUS")])
+        SecurityContextHolder.context.authentication = anonymous
+
+        expect: "the anonymous token claims to be authenticated, and must still be refused"
+        anonymous.isAuthenticated()
+        !blankRole.operator()
+    }
+
+    def "configured role denies the anonymous token"() {
+        given:
+        SecurityContextHolder.context.authentication = new AnonymousAuthenticationToken(
+                "key", "anonymousUser", [new SimpleGrantedAuthority("GDPR_OPERATOR")])
+
+        expect:
+        !authz.operator()
+    }
+
+    def "blank role denies a principal whose token is not authenticated"() {
+        given:
+        GdprAuthzExpressions blankRole = new GdprAuthzExpressions(GdprAuthzProperties.Roles.DEFAULT)
+        SecurityContextHolder.context.authentication =
+                UsernamePasswordAuthenticationToken.unauthenticated("alice", "pw")
+
+        expect:
+        !blankRole.operator()
     }
 
     def "null roles fall back to blank DEFAULT (any authenticated caller passes)"() {
@@ -76,6 +107,6 @@ class GdprAuthzExpressionsSpec extends Specification {
                 [new SimpleGrantedAuthority("SOMETHING_ELSE")])
 
         expect:
-        withNull.operator()  // blank DEFAULT short-circuits to true
+        withNull.operator()  // blank DEFAULT allows any authenticated principal
     }
 }
