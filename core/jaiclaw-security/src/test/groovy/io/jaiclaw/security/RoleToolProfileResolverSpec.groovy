@@ -70,4 +70,16 @@ class RoleToolProfileResolverSpec extends Specification {
         mixedCaseResolver.resolve(["admin"]) == ToolProfile.FULL
         mixedCaseResolver.resolve(["user"]) == ToolProfile.CODING
     }
+
+    def "mapped() answers only for mapped roles — no default substitution (SEV-065)"() {
+        expect:
+        resolver.mapped(["admin"]).get() == ToolProfile.FULL
+        resolver.mapped(["viewer", "coach"]).get() == ToolProfile.CODING
+        resolver.mapped(["unknown_role"]).isEmpty()
+        resolver.mapped([]).isEmpty()
+        resolver.mapped(null).isEmpty()
+        resolver.mapped([null]).isEmpty()
+        resolver.hasMappings()
+        !new RoleToolProfileResolver([:], "MINIMAL").hasMappings()
+    }
 }

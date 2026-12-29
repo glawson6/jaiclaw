@@ -112,9 +112,9 @@ Several security knobs are **opt-in** by design:
 ### Authentication (1.2.0)
 
 - **`jaiclaw.security.default-tool-profile`** — the profile applied when no
-  authenticated tool profile is present (api-key callers whose key has no role
-  mapping, `mode=none`, channel-originated messages, pipeline and Camel agent
-  stages). **Defaults to `MINIMAL` since 1.5.0** (it was the fail-open `FULL`
+  authenticated tool profile is present (api-key callers whose key has neither
+  a `tool-profile` nor a mapped role, `mode=none`, channel-originated messages,
+  pipeline and Camel agent stages). **Defaults to `MINIMAL` since 1.5.0** (it was the fail-open `FULL`
   from 1.2.0 through 1.4.x). Since 1.5.0 the request profile also actually
   bounds the tools the agent is offered: the effective set is the agent's
   configured tools intersected with the request profile. Set it to `FULL`
@@ -123,6 +123,10 @@ Several security knobs are **opt-in** by design:
   binds to exactly one tenant and one role, so revoking a capability is
   deleting one key and a leaked key exposes one (tenant, role) pair. The
   legacy `jaiclaw.security.api-key` scalar still works in single-tenant mode.
+  Since 1.5.0 a key may also carry its own `tool-profile` (else its `role` is
+  mapped through `jaiclaw.security.role-mapping.role-to-profile`, else the
+  default applies), so one admin key can be `FULL` while the default stays
+  `MINIMAL`; each key wider than the default is logged at INFO at startup.
 - **`jaiclaw.security.mode=oidc`** — validates tokens against an identity
   provider's JWKS (`jaiclaw-security-oidc`, opt-in dependency). Preferred over
   `mode=jwt`, whose shared HMAC secret means every verifier can also mint
@@ -150,8 +154,9 @@ Stated plainly so operators can decide rather than discover:
   and `WEBHOOK_SAFE` grants what its documentation always claimed. Custom tools
   built with the 4-argument `ToolDefinition` constructor are `FULL`-only, so an
   app whose gateway traffic needs them must tag them with the profiles they
-  belong to, or set `default-tool-profile: FULL` (the shipped examples that need
-  their tools do the latter).
+  belong to, give the API keys that need them `tool-profile: FULL` (1.5.0+), or
+  set `default-tool-profile: FULL` (the shipped examples that need their tools
+  do the last).
 - ~~**`shell_exec` runs `sh -c`**~~ — **fixed in 1.5.0**: the command is split
   into an argument list and executed directly; pipes, redirects, chaining,
   substitution, expansion, globbing and `sh -c '...'` are refused with a tool

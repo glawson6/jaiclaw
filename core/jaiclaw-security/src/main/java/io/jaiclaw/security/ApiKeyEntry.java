@@ -1,5 +1,9 @@
 package io.jaiclaw.security;
 
+import io.jaiclaw.core.tool.ToolProfile;
+
+import java.util.Locale;
+
 /**
  * One configured API key.
  *
@@ -21,6 +25,15 @@ package io.jaiclaw.security;
  * @param role      the single authority granted, e.g. {@code jaiclaw.admin}.
  *                  <strong>Required</strong> — a key with no role aborts
  *                  startup rather than silently authenticating with none.
+ * @param toolProfile optional {@link ToolProfile} name this key grants
+ *                  ({@code tool-profile}), case-insensitive. When absent the
+ *                  key's {@code role} is mapped through
+ *                  {@code jaiclaw.security.role-mapping.role-to-profile}, and
+ *                  failing that the key gets
+ *                  {@code jaiclaw.security.default-tool-profile}. May be
+ *                  <em>wider</em> than the default — that is the point: one
+ *                  admin key can be {@code FULL} while every other caller stays
+ *                  {@code MINIMAL}. An unknown name aborts startup. Since 1.5.0.
  *
  * <p>An entry with no resolvable key material is
  * {@linkplain #hasKeyMaterial() refused} rather than accepted, following the
@@ -33,7 +46,8 @@ public record ApiKeyEntry(
         String key,
         String secretRef,
         String tenantId,
-        String role
+        String role,
+        String toolProfile
 ) {
     public ApiKeyEntry {
         if (name == null || name.isBlank()) name = "unnamed";
@@ -41,6 +55,31 @@ public record ApiKeyEntry(
         if (secretRef != null && secretRef.isBlank()) secretRef = null;
         if (tenantId != null && tenantId.isBlank()) tenantId = null;
         if (role != null && role.isBlank()) role = null;
+        if (toolProfile != null && toolProfile.isBlank()) toolProfile = null;
+    }
+
+    /**
+     * The configured {@code tool-profile}, parsed.
+     *
+     * @return the profile, or {@code null} when none was configured
+     * @throws IllegalArgumentException when the value names no {@link ToolProfile}
+     */
+    public ToolProfile parsedToolProfile() {
+        return parseToolProfile(toolProfile);
+    }
+
+    /**
+     * Parse a profile name case-insensitively, accepting {@code -} for {@code _}
+     * ({@code webhook-safe} and {@code WEBHOOK_SAFE} are the same profile).
+     *
+     * @return the profile, or {@code null} for a null or blank value
+     * @throws IllegalArgumentException when the value names no {@link ToolProfile}
+     */
+    static ToolProfile parseToolProfile(String value) {
+        if (value == null || value.isBlank()) {
+            return null;
+        }
+        return ToolProfile.valueOf(value.trim().replace('-', '_').toUpperCase(Locale.ROOT));
     }
 
     /**

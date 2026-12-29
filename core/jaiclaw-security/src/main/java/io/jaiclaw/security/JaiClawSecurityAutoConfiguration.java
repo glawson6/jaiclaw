@@ -30,6 +30,7 @@ import io.jaiclaw.core.secrets.SecretResolution;
 import io.jaiclaw.core.secrets.SecretsResolver;
 import io.jaiclaw.core.tenant.TenantGuard;
 import io.jaiclaw.core.tenant.TenantProperties;
+import io.jaiclaw.core.tool.ToolProfile;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -153,11 +154,47 @@ public class JaiClawSecurityAutoConfiguration {
          * placeholder) and {@code secret-ref} entries are dereferenced through
          * the core {@link SecretsResolver} when one is present.
          */
+        /**
+         * Role → profile mapping from {@code jaiclaw.security.role-mapping.*} —
+         * the same mapping, and the same resolver type, JWT mode uses. In
+         * api-key mode it maps each key's {@code role} when the key sets no
+         * {@code tool-profile} of its own.
+         */
+        @Bean
+        @ConditionalOnMissingBean(RoleToolProfileResolver.class)
+        RoleToolProfileResolver roleToolProfileResolver(JaiClawSecurityProperties properties) {
+            JaiClawSecurityProperties.RoleMappingProperties mapping = properties.roleMapping();
+            return new RoleToolProfileResolver(mapping.roleToProfile(), mapping.defaultProfile());
+        }
+
+        /**
+         * Per-key tool profile resolution (SEV-065): the key's
+         * {@code tool-profile}, else its role through the role mapping, else
+         * {@code jaiclaw.security.default-tool-profile}.
+         */
+        @Bean
+        @ConditionalOnMissingBean(ApiKeyToolProfileResolver.class)
+        ApiKeyToolProfileResolver apiKeyToolProfileResolver(
+                JaiClawSecurityProperties properties,
+                ObjectProvider<RoleToolProfileResolver> roleResolver) {
+            ToolProfile defaultProfile;
+            try {
+                defaultProfile = properties.resolvedDefaultToolProfile();
+            } catch (IllegalArgumentException e) {
+                throw new IllegalStateException(
+                        "Invalid jaiclaw.security.default-tool-profile='"
+                                + properties.defaultToolProfile() + "'. Valid values: "
+                                + java.util.Arrays.toString(ToolProfile.values()) + ".", e);
+            }
+            return new ApiKeyToolProfileResolver(roleResolver.getIfAvailable(), defaultProfile);
+        }
+
         @Bean
         @ConditionalOnMissingBean(ApiKeyStore.class)
         ApiKeyStore apiKeyStore(JaiClawSecurityProperties properties,
                                 ObjectProvider<SecretsResolver> secretsResolver,
-                                ObjectProvider<TenantGuard> tenantGuard) {
+                                ObjectProvider<TenantGuard> tenantGuard,
+                                ApiKeyToolProfileResolver toolProfileResolver) {
             List<ConfigApiKeyStore.ResolvedApiKey> resolved = new ArrayList<>();
             boolean multiTenant = tenantGuard.getIfAvailable(
                     () -> new TenantGuard(TenantProperties.DEFAULT)).isMultiTenant();
@@ -191,8 +228,12 @@ public class JaiClawSecurityAutoConfiguration {
                             + "never authenticate — every request will be rejected.", entry.name());
                 }
 
-                resolved.add(new ConfigApiKeyStore.ResolvedApiKey(material,
-                        new ApiKeyStore.ApiKeyIdentity(entry.name(), entry.tenantId(), entry.role())));
+                ToolProfile keyProfile = parseKeyToolProfile(entry);
+                ApiKeyStore.ApiKeyIdentity identity = new ApiKeyStore.ApiKeyIdentity(
+                        entry.name(), entry.tenantId(), entry.role(), keyProfile);
+                logWiderThanDefault(identity, toolProfileResolver);
+
+                resolved.add(new ConfigApiKeyStore.ResolvedApiKey(material, identity));
             }
 
             if (multiTenant && resolved.isEmpty() && properties.apiKey() == null) {
@@ -204,6 +245,39 @@ public class JaiClawSecurityAutoConfiguration {
 
             log.info("API key store initialized with {} configured key(s)", resolved.size());
             return new ConfigApiKeyStore(resolved);
+        }
+
+        /**
+         * Parse an entry's {@code tool-profile}, failing startup on an unknown
+         * name. A typo here must not silently degrade to the default — the
+         * operator would believe the key was scoped when it was not, or that it
+         * could do what it cannot.
+         */
+        private static ToolProfile parseKeyToolProfile(ApiKeyEntry entry) {
+            try {
+                return entry.parsedToolProfile();
+            } catch (IllegalArgumentException e) {
+                throw new IllegalStateException(
+                        "jaiclaw.security.api-keys entry '" + entry.name()
+                                + "' has an invalid tool-profile '" + entry.toolProfile()
+                                + "'. Valid values (case-insensitive): "
+                                + java.util.Arrays.toString(ToolProfile.values()) + ".", e);
+            }
+        }
+
+        /**
+         * One INFO line per key whose profile is wider than the deployment
+         * default — the keys an operator reviewing access most needs to see.
+         * Logs the key's name only, never key material.
+         */
+        private static void logWiderThanDefault(ApiKeyStore.ApiKeyIdentity identity,
+                                                ApiKeyToolProfileResolver toolProfileResolver) {
+            ToolProfile effective = toolProfileResolver.effectiveProfile(identity);
+            ToolProfile defaultProfile = toolProfileResolver.defaultProfile();
+            if (effective.privilege() > defaultProfile.privilege()) {
+                log.info("API key '{}' grants tool profile {} (default {})",
+                        identity.keyName(), effective, defaultProfile);
+            }
         }
 
         private static String resolveKeyMaterial(ApiKeyEntry entry, SecretsResolver resolver) {
@@ -234,17 +308,22 @@ public class JaiClawSecurityAutoConfiguration {
                 ApiKeyStore apiKeyStore,
                 JaiClawSecurityProperties properties,
                 ObjectProvider<TenantGuard> tenantGuard,
+                ApiKeyToolProfileResolver toolProfileResolver,
                 Environment environment) {
             // Pre-1.2.0 this passed null for tenantGuard, which left the entire
             // multi-tenant branch of the filter as dead code — nothing ever
             // established a tenant in api-key mode.
-            return new ApiKeyAuthenticationFilter(
+            ApiKeyAuthenticationFilter filter = new ApiKeyAuthenticationFilter(
                     apiKeyProvider,
                     apiKeyStore,
                     tenantGuard.getIfAvailable(() -> new TenantGuard(TenantProperties.DEFAULT)),
                     properties.timingSafeApiKey(),
                     properties.apiKeyFilter().skipPaths(),
                     environment.getProperty("jaiclaw.tenant.tenant-header", "X-Tenant-Id"));
+            // Before 1.5.0 (SEV-065) every key fell back to the global default,
+            // so one key needing FULL forced FULL on every caller.
+            filter.setToolProfileResolver(toolProfileResolver);
+            return filter;
         }
 
         @Bean

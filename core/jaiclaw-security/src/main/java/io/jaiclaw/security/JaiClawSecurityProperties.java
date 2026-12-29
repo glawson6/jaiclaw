@@ -34,7 +34,7 @@ public record JaiClawSecurityProperties(
 ) {
     public JaiClawSecurityProperties() {
         this(false, null, null, null, true,
-                new JwtProperties(), new RoleMappingProperties(), RateLimitProperties.defaults(),
+                JwtProperties.defaults(), RoleMappingProperties.defaults(), RateLimitProperties.defaults(),
                 false, false, ApiKeyFilterProperties.defaults(), List.of(), null);
     }
 
@@ -109,8 +109,8 @@ public record JaiClawSecurityProperties(
         if (apiKeyFile == null || apiKeyFile.isBlank()) {
             apiKeyFile = System.getProperty("user.home") + "/.jaiclaw/api-key";
         }
-        if (jwt == null) jwt = new JwtProperties();
-        if (roleMapping == null) roleMapping = new RoleMappingProperties();
+        if (jwt == null) jwt = JwtProperties.defaults();
+        if (roleMapping == null) roleMapping = RoleMappingProperties.defaults();
         if (rateLimit == null) rateLimit = RateLimitProperties.defaults();
         if (apiKeyFilter == null) apiKeyFilter = ApiKeyFilterProperties.defaults();
         apiKeys = apiKeys == null ? List.of() : List.copyOf(apiKeys);
@@ -179,17 +179,51 @@ public record JaiClawSecurityProperties(
             String tenantClaim,
             String roleClaim
     ) {
-        public JwtProperties() {
+        /**
+         * No-arg default. Deliberately {@code private} — a second public
+         * constructor lets Spring Boot 4's record binder pick it over the
+         * canonical one, which silently drops every {@code jaiclaw.security.jwt.*}
+         * value. Use {@link #defaults()} for programmatic defaults.
+         */
+        @SuppressWarnings("unused")
+        private JwtProperties() {
             this(null, null, "tenantId", "roles");
+        }
+
+        public JwtProperties {
+            if (tenantClaim == null || tenantClaim.isBlank()) tenantClaim = "tenantId";
+            if (roleClaim == null || roleClaim.isBlank()) roleClaim = "roles";
+        }
+
+        /** Programmatic default instance — no secret, claims {@code tenantId} / {@code roles}. */
+        public static JwtProperties defaults() {
+            return new JwtProperties(null, null, "tenantId", "roles");
         }
     }
 
+    /**
+     * Role → {@link io.jaiclaw.core.tool.ToolProfile} mapping, property path
+     * {@code jaiclaw.security.role-mapping.*}. Read by JWT mode for token roles
+     * and, since 1.5.0, by api-key mode for each key's {@code role} (SEV-065).
+     */
     public record RoleMappingProperties(
             Map<String, String> roleToProfile,
             String defaultProfile
     ) {
-        public RoleMappingProperties() {
+        /**
+         * No-arg default. Deliberately {@code private}: through 1.5.0-SNAPSHOT
+         * this was public, and Spring Boot 4's record binder chose it over the
+         * canonical constructor — so {@code jaiclaw.security.role-mapping.*}
+         * never bound and every role mapped to nothing. Use {@link #defaults()}.
+         */
+        @SuppressWarnings("unused")
+        private RoleMappingProperties() {
             this(Map.of(), "MINIMAL");
+        }
+
+        /** Programmatic default instance — no mappings, default profile {@code MINIMAL}. */
+        public static RoleMappingProperties defaults() {
+            return new RoleMappingProperties(Map.of(), "MINIMAL");
         }
 
         public RoleMappingProperties {

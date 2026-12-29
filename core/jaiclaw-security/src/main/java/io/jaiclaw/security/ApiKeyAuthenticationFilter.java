@@ -3,6 +3,8 @@ package io.jaiclaw.security;
 import io.jaiclaw.core.tenant.DefaultTenantContext;
 import io.jaiclaw.core.tenant.TenantContext;
 import io.jaiclaw.core.tenant.TenantGuard;
+import io.jaiclaw.core.tool.ToolProfile;
+import io.jaiclaw.core.tool.ToolProfileHolder;
 import io.jaiclaw.security.authn.JaiClawAuthentication;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
@@ -48,6 +50,8 @@ public class ApiKeyAuthenticationFilter extends OncePerRequestFilter {
     private final boolean timingSafe;
     private final List<PathPattern> skipPatterns;
     private final String tenantHeaderName;
+    /** Per-key profile resolution; {@code null} leaves every key on the deployment default. */
+    private ApiKeyToolProfileResolver toolProfileResolver;
 
     public ApiKeyAuthenticationFilter(ApiKeyProvider apiKeyProvider) {
         this(apiKeyProvider, null, false, null);
@@ -100,6 +104,15 @@ public class ApiKeyAuthenticationFilter extends OncePerRequestFilter {
         this.skipPatterns = effective.stream()
                 .map(parser::parse)
                 .toList();
+    }
+
+    /**
+     * Enables per-key tool profiles (SEV-065). Without a resolver every key
+     * authenticates with no profile and so receives
+     * {@code jaiclaw.security.default-tool-profile}, as before 1.5.0.
+     */
+    public void setToolProfileResolver(ApiKeyToolProfileResolver toolProfileResolver) {
+        this.toolProfileResolver = toolProfileResolver;
     }
 
     @Override
@@ -194,18 +207,36 @@ public class ApiKeyAuthenticationFilter extends OncePerRequestFilter {
                 ? List.of(new SimpleGrantedAuthority(identity.role()))
                 : List.of();
 
+        // The key's own tool-profile, else its role's mapped profile. Empty means
+        // "deployment default": the principal then carries no profile and the
+        // gateway applies jaiclaw.security.default-tool-profile, unchanged from
+        // before per-key profiles existed. Unlike tenant authorities, the profile
+        // applies in single-tenant mode too.
+        ToolProfile profile = toolProfileResolver != null
+                ? toolProfileResolver.explicitProfile(identity).orElse(null)
+                : null;
+
         JaiClawAuthentication authentication = new JaiClawAuthentication(
                 identity.keyName(),
                 tenant,
-                null,   // profile falls back to jaiclaw.security.default-tool-profile
+                profile,
                 JaiClawAuthentication.AuthSource.API_KEY,
                 authorities);
         SecurityContextHolder.getContext().setAuthentication(authentication);
+        // GatewayService reads the request profile from ToolProfileHolder, which
+        // keeps the gateway free of a Spring Security dependency — the same bridge
+        // JwtAuthenticationFilter and OidcPrincipalContextFilter use.
+        if (profile != null) {
+            ToolProfileHolder.set(profile);
+        }
 
         try {
             filterChain.doFilter(request, response);
         } finally {
             SecurityContextHolder.clearContext();
+            if (profile != null) {
+                ToolProfileHolder.clear();
+            }
         }
     }
 

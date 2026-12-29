@@ -10,7 +10,9 @@ import io.jaiclaw.gateway.openai.ChatCompletionResponse
 import io.jaiclaw.gateway.openai.OpenAiCompatController
 import org.springframework.http.HttpStatus
 import org.springframework.http.ResponseEntity
+import io.jaiclaw.core.tool.ToolProfileHolder
 import spock.lang.Specification
+import spock.util.concurrent.BlockingVariable
 
 import java.util.concurrent.CompletableFuture
 
@@ -59,6 +61,27 @@ class SurfacesE2ESpec extends Specification {
         body.choices()[0].message().role() == "assistant"
         body.choices()[0].message().content() == "4"
         body.choices()[0].finish_reason() == "stop"
+    }
+
+    def "a streaming completion runs with the caller's authenticated tool profile (SEV-065)"() {
+        given: "an API key / token filter established FULL on the request thread"
+        def controller = new OpenAiCompatController(gateway, props(true))
+        gateway.resolveTenant(_) >> Optional.empty()
+        BlockingVariable<ToolProfile> profileOnStreamThread = new BlockingVariable<>(5)
+        gateway.handleAsync(_, "stream me") >> {
+            profileOnStreamThread.set(ToolProfileHolder.get())
+            CompletableFuture.completedFuture(reply("ok"))
+        }
+        ToolProfileHolder.set(ToolProfile.FULL)
+
+        when:
+        controller.chatCompletions(request("stream me", true), [:])
+
+        then: "the reply's virtual thread sees FULL, not the deployment default"
+        profileOnStreamThread.get() == ToolProfile.FULL
+
+        cleanup:
+        ToolProfileHolder.clear()
     }
 
     def "token usage is reported from the runtime"() {

@@ -1,7 +1,9 @@
 package io.jaiclaw.security.actuator;
 
 import io.jaiclaw.security.ApiKeyStore;
+import io.jaiclaw.security.ApiKeyToolProfileResolver;
 import io.jaiclaw.security.JaiClawSecurityProperties;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.boot.autoconfigure.AutoConfiguration;
 import org.springframework.boot.autoconfigure.AutoConfigureAfter;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnBean;
@@ -28,7 +30,8 @@ public class ApiKeyActuatorConfiguration {
     @ConditionalOnBean(ApiKeyStore.class)
     @ConditionalOnMissingBean(ApiKeyActuatorEndpoint.class)
     public ApiKeyActuatorEndpoint apiKeyActuatorEndpoint(JaiClawSecurityProperties properties,
-                                                         ApiKeyStore store) {
-        return new ApiKeyActuatorEndpoint(properties, store);
+                                                         ApiKeyStore store,
+                                                         ObjectProvider<ApiKeyToolProfileResolver> toolProfileResolver) {
+        return new ApiKeyActuatorEndpoint(properties, store, toolProfileResolver.getIfAvailable());
     }
 }

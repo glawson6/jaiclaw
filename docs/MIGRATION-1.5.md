@@ -36,7 +36,27 @@ jaiclaw:
     default-tool-profile: FULL   # logs a WARN at startup
 ```
 
-API keys carry no per-key profile yet, so one key that needs `FULL` means setting it globally.
+A single key that needs more than the default can say so, without raising the default for
+everyone:
+
+```yaml
+jaiclaw:
+  security:
+    api-keys:
+      - name: ops-admin
+        secret-ref: op://vault/item/key
+        tenant-id: acme
+        role: admin
+        tool-profile: FULL        # else role-mapping, else default-tool-profile
+```
+
+Keys without `tool-profile` use `jaiclaw.security.role-mapping.role-to-profile` for their role, then
+the default.
+
+**Role mappings and `jwt.*` now bind.** Before 1.5.0 `jaiclaw.security.role-mapping.*` and
+`jaiclaw.security.jwt.*` were silently ignored on the Spring Boot 4 line (a record-binder defect), so
+`mode: jwt` could not start and every JWT caller got the default profile. If you have a role mapping
+configured, it takes effect now: review it.
 
 ## 2. `shell_exec` runs commands without a shell
 

@@ -1,5 +1,7 @@
 package io.jaiclaw.security;
 
+import io.jaiclaw.core.tool.ToolProfile;
+
 import java.util.Optional;
 
 /**
@@ -62,13 +64,25 @@ public interface ApiKeyStore {
      *                 multi-tenant mode
      * @param role     the single authority this key grants; {@code null} only
      *                 for the legacy single-key path
+     * @param toolProfile the tool profile configured on the key itself
+     *                 ({@code tool-profile}), or {@code null} when the key names
+     *                 none — the profile is then derived from {@code role} via the
+     *                 role mapping, or the deployment default. Since 1.5.0.
      */
-    record ApiKeyIdentity(String keyName, String tenantId, String role) {
+    record ApiKeyIdentity(String keyName, String tenantId, String role, ToolProfile toolProfile) {
 
         public ApiKeyIdentity {
             if (keyName == null || keyName.isBlank()) keyName = "unnamed";
             if (tenantId != null && tenantId.isBlank()) tenantId = null;
             if (role != null && role.isBlank()) role = null;
+        }
+
+        /**
+         * An identity with no explicit tool profile — the shape every
+         * {@code ApiKeyStore} implementation written before 1.5.0 constructs.
+         */
+        public ApiKeyIdentity(String keyName, String tenantId, String role) {
+            this(keyName, tenantId, role, null);
         }
 
         /** Whether this key declares a tenant, and so can be used in multi-tenant mode. */

@@ -2,6 +2,8 @@ package io.jaiclaw.gateway.openai;
 
 import io.jaiclaw.core.model.AssistantMessage;
 import io.jaiclaw.core.tenant.TenantContextHolder;
+import io.jaiclaw.core.tool.ToolProfile;
+import io.jaiclaw.core.tool.ToolProfileHolder;
 import io.jaiclaw.gateway.GatewayProperties;
 import io.jaiclaw.gateway.GatewayService;
 import org.slf4j.Logger;
@@ -104,7 +106,15 @@ public class OpenAiCompatController {
      */
     private SseEmitter stream(String id, String model, String sessionKey, String prompt) {
         SseEmitter emitter = new SseEmitter(STREAM_TIMEOUT_MS);
+        // The reply runs on a fresh virtual thread, where the request thread's
+        // ToolProfileHolder is invisible. Capture the caller's authenticated
+        // profile (an API key's tool-profile, a token's mapped role) here, or the
+        // stream would silently fall back to the deployment default.
+        ToolProfile callerProfile = ToolProfileHolder.get();
         Thread.ofVirtual().name("openai-sse-" + id).start(() -> {
+            if (callerProfile != null) {
+                ToolProfileHolder.set(callerProfile);
+            }
             try {
                 emitter.send(SseEmitter.event().data(ChatCompletionChunk.start(id, model)));
                 AssistantMessage reply = gatewayService.handleAsync(sessionKey, prompt).join();
@@ -118,6 +128,8 @@ public class OpenAiCompatController {
             } catch (IOException | RuntimeException e) {
                 log.warn("OpenAI-compatible stream {} failed", id, e);
                 emitter.completeWithError(e);
+            } finally {
+                ToolProfileHolder.clear();
             }
         });
         return emitter;

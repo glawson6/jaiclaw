@@ -4,6 +4,7 @@ import io.jaiclaw.core.tool.ToolProfile;
 
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.stream.Collectors;
 
 /**
@@ -36,18 +37,38 @@ public class RoleToolProfileResolver {
      * Falls back to {@code defaultProfile} if no role matches.
      */
     public ToolProfile resolve(List<String> roles) {
+        return mapped(roles).orElse(defaultProfile);
+    }
+
+    /**
+     * The highest-privilege profile the mapping assigns to any of {@code roles},
+     * or empty when none of them is mapped. Unlike {@link #resolve(List)} this
+     * never substitutes the mapping's own default, so a caller with a different
+     * fallback (an API key falls back to
+     * {@code jaiclaw.security.default-tool-profile}) can apply its own.
+     *
+     * @since 1.5.0
+     */
+    public Optional<ToolProfile> mapped(List<String> roles) {
         if (roles == null || roles.isEmpty()) {
-            return defaultProfile;
+            return Optional.empty();
         }
 
         ToolProfile best = null;
         for (String role : roles) {
-            ToolProfile mapped = roleToProfile.get(role);
-            if (mapped != null && (best == null || mapped.privilege() > best.privilege())) {
-                best = mapped;
+            if (role == null) {
+                continue;
+            }
+            ToolProfile mappedProfile = roleToProfile.get(role);
+            if (mappedProfile != null && (best == null || mappedProfile.privilege() > best.privilege())) {
+                best = mappedProfile;
             }
         }
+        return Optional.ofNullable(best);
+    }
 
-        return best != null ? best : defaultProfile;
+    /** Whether any role is mapped at all. */
+    public boolean hasMappings() {
+        return !roleToProfile.isEmpty();
     }
 }

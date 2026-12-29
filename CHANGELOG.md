@@ -35,6 +35,16 @@ Upgrade guide: [`docs/MIGRATION-1.5.md`](docs/MIGRATION-1.5.md).
 - **Pipeline triggers run as the caller's tenant (SEV-001/002):** a foreign tenant
   needs `jaiclaw.pipeline.http-trigger.tenant-override-role`; pipeline tools no longer
   take `tenantId`.
+- **A tool profile per API key (SEV-065).** `jaiclaw.security.api-keys[].tool-profile`
+  sets a key's profile; otherwise the key's `role` goes through
+  `jaiclaw.security.role-mapping.role-to-profile` (the mapping JWT uses), then
+  `default-tool-profile`. One FULL admin key no longer forces a FULL default. The
+  `/actuator/jaiclaw-api-keys` endpoint shows each key's effective profile and its source.
+- **`jaiclaw.security.jwt.*` and `jaiclaw.security.role-mapping.*` now bind (fix).** Their
+  nested records had a second public constructor — the Boot 4 record-binder trap — so on
+  the Spring Boot 4 line they silently bound to defaults: `jwt.secret` was always null, so
+  `mode: jwt` could not start, and role mappings were ignored. Existing role mappings now
+  take effect.
 - **Pipeline executions are tenant-scoped (SEV-063).** In multi-tenant mode the status
   endpoint, render endpoints, `pipeline_status` / `pipeline_render` (agent and MCP) and
   the SSE snapshot and live events show only the caller's tenant's executions; another

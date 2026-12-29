@@ -8,8 +8,8 @@ class SecurityModeLoggerSpec extends Specification {
         given:
         def properties = new JaiClawSecurityProperties(false, "api-key", "test-key", "/tmp/key",
                 false,
-                new JaiClawSecurityProperties.JwtProperties(),
-                new JaiClawSecurityProperties.RoleMappingProperties(),
+                JaiClawSecurityProperties.JwtProperties.defaults(),
+                JaiClawSecurityProperties.RoleMappingProperties.defaults(),
                 JaiClawSecurityProperties.RateLimitProperties.defaults(),
                 false, false, JaiClawSecurityProperties.ApiKeyFilterProperties.defaults())
         def provider = Stub(ApiKeyProvider) {
@@ -29,8 +29,8 @@ class SecurityModeLoggerSpec extends Specification {
         given:
         def properties = new JaiClawSecurityProperties(false, "none", null, "/tmp/key",
                 false,
-                new JaiClawSecurityProperties.JwtProperties(),
-                new JaiClawSecurityProperties.RoleMappingProperties(),
+                JaiClawSecurityProperties.JwtProperties.defaults(),
+                JaiClawSecurityProperties.RoleMappingProperties.defaults(),
                 JaiClawSecurityProperties.RateLimitProperties.defaults(),
                 false, false, JaiClawSecurityProperties.ApiKeyFilterProperties.defaults())
         def logger = new SecurityModeLogger(properties, null)
@@ -46,8 +46,8 @@ class SecurityModeLoggerSpec extends Specification {
         given:
         def properties = new JaiClawSecurityProperties(false, "api-key", null, "/tmp/key",
                 false,
-                new JaiClawSecurityProperties.JwtProperties(),
-                new JaiClawSecurityProperties.RoleMappingProperties(),
+                JaiClawSecurityProperties.JwtProperties.defaults(),
+                JaiClawSecurityProperties.RoleMappingProperties.defaults(),
                 JaiClawSecurityProperties.RateLimitProperties.defaults(),
                 false, false, JaiClawSecurityProperties.ApiKeyFilterProperties.defaults())
         def logger = new SecurityModeLogger(properties, null)
@@ -63,8 +63,8 @@ class SecurityModeLoggerSpec extends Specification {
         given:
         def properties = new JaiClawSecurityProperties(true, "jwt", null, "/tmp/key",
                 false,
-                new JaiClawSecurityProperties.JwtProperties(),
-                new JaiClawSecurityProperties.RoleMappingProperties(),
+                JaiClawSecurityProperties.JwtProperties.defaults(),
+                JaiClawSecurityProperties.RoleMappingProperties.defaults(),
                 JaiClawSecurityProperties.RateLimitProperties.defaults(),
                 false, false, JaiClawSecurityProperties.ApiKeyFilterProperties.defaults())
         def logger = new SecurityModeLogger(properties, null)
