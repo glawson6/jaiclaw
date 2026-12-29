@@ -28,7 +28,9 @@ import java.util.List;
  *
  * <p>{@code tenantGuard} may be {@code null}; {@code pipeline_trigger} then reads
  * the session tenant from the thread's tenant context. It never takes a tenant
- * from the model (SEV-002).
+ * from the model (SEV-002). {@code pipeline_status} uses the same guard to
+ * show only the session tenant's executions in multi-tenant mode (SEV-063);
+ * {@code pipeline_render} gets the same filter from the render service.
  */
 public final class PipelineTools {
 
@@ -52,13 +54,13 @@ public final class PipelineTools {
             return List.of(
                     new PipelineListTool(registry),
                     new PipelineTriggerTool(gateway, tenantGuard),
-                    new PipelineStatusTool(tracker)
+                    new PipelineStatusTool(tracker, tenantGuard)
             );
         }
         return List.of(
                 new PipelineListTool(registry),
                 new PipelineTriggerTool(gateway, tenantGuard),
-                new PipelineStatusTool(tracker),
+                new PipelineStatusTool(tracker, tenantGuard),
                 new PipelineRenderTool(renderService)
         );
     }

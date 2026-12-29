@@ -125,6 +125,17 @@ longer offer `tenantId`; a value sent anyway is ignored and the session's or MCP
 used (the MCP tools used to reject a mismatch; they now run as the caller). In multi-tenant mode
 `pipeline_trigger` returns a tool error when the session has no tenant.
 
+### Execution status and events are tenant-scoped
+
+In multi-tenant mode, `GET /api/pipelines/status/{executionId}`, the render endpoints,
+`pipeline_status` / `pipeline_render` (agent tools and MCP) and the SSE streams
+(`/api/pipelines/{id}/events`, `/api/pipelines/events`) show only executions of the caller's
+tenant. Another tenant's execution, or one with no tenant, answers exactly like a missing id
+(404, "not found", or the definition-only render); a caller with no tenant sees none. Single-tenant
+mode is unchanged, except that every SSE subscriber now receives every event. Code that constructs
+`PipelineRenderService`, `PipelineMcpToolProvider` or `PipelineTriggerController` by hand stays
+unrestricted until `setExecutionVisibility(...)` is called; the auto-configuration always calls it.
+
 ## 7. Messaging MCP server requires authentication and allow-lists
 
 **What changed.** All 8 messaging MCP tools (`jaiclaw.messaging.enabled=true`) need an authenticated,

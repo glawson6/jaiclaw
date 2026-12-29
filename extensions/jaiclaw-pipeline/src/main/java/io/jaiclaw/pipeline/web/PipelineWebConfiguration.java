@@ -5,6 +5,7 @@ import io.jaiclaw.core.tenant.TenantGuard;
 import io.jaiclaw.pipeline.PipelineProperties;
 import io.jaiclaw.pipeline.gateway.PipelineGateway;
 import io.jaiclaw.pipeline.render.PipelineRenderService;
+import io.jaiclaw.pipeline.tracking.ExecutionVisibility;
 import io.jaiclaw.pipeline.tracking.PipelineExecutionTracker;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.boot.autoconfigure.AutoConfiguration;
@@ -38,7 +39,8 @@ public class PipelineWebConfiguration {
             ObjectProvider<PipelineExecutionTracker> trackerProvider,
             ObjectProvider<io.jaiclaw.core.ops.EmergencyStop> emergencyStopProvider,
             ObjectProvider<TenantGuard> tenantGuardProvider,
-            ObjectProvider<AuthenticatedTenantSupplier> authenticatedTenantSupplierProvider) {
+            ObjectProvider<AuthenticatedTenantSupplier> authenticatedTenantSupplierProvider,
+            ObjectProvider<ExecutionVisibility> executionVisibilityProvider) {
         PipelineTriggerController controller =
                 new PipelineTriggerController(gateway, properties, trackerProvider);
         // Optional: return 503 while the operator has paused the deployment.
@@ -54,6 +56,10 @@ public class PipelineWebConfiguration {
                 .callerAuthorities(CallerAuthorities.detect())
                 .tenantOverrideRole(httpTrigger.tenantOverrideRole())
                 .build());
+        // SEV-063: status lookups only see the caller's own tenant's executions.
+        controller.setExecutionVisibility(executionVisibilityProvider.getIfAvailable(
+                () -> ExecutionVisibility.of(tenantGuardProvider.getIfAvailable(),
+                        authenticatedTenantSupplierProvider.getIfAvailable())));
         return controller;
     }
 

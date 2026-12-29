@@ -35,6 +35,12 @@ Upgrade guide: [`docs/MIGRATION-1.5.md`](docs/MIGRATION-1.5.md).
 - **Pipeline triggers run as the caller's tenant (SEV-001/002):** a foreign tenant
   needs `jaiclaw.pipeline.http-trigger.tenant-override-role`; pipeline tools no longer
   take `tenantId`.
+- **Pipeline executions are tenant-scoped (SEV-063).** In multi-tenant mode the status
+  endpoint, render endpoints, `pipeline_status` / `pipeline_render` (agent and MCP) and
+  the SSE snapshot and live events show only the caller's tenant's executions; another
+  tenant's execution looks exactly like a missing one. Live SSE events had reached every
+  tenant's subscribers. Render's "most recent execution" now picks the newest run (it
+  picked the oldest).
 - **Messaging MCP server authenticated, role-gated and tenant-scoped (SEV-008),**
   with explicit channel allow-lists (empty now means none) and all-or-nothing
   broadcasts (SEV-005b).

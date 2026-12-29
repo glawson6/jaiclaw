@@ -9,6 +9,9 @@ import io.jaiclaw.pipeline.gateway.DefaultPipelineGateway;
 import io.jaiclaw.pipeline.gateway.PipelineGateway;
 import io.jaiclaw.pipeline.gateway.PipelineSyncCoordinator;
 import io.jaiclaw.pipeline.loader.PipelineFileLoader;
+import io.jaiclaw.core.tenant.AuthenticatedTenantSupplier;
+import io.jaiclaw.core.tenant.TenantGuard;
+import io.jaiclaw.pipeline.tracking.ExecutionVisibility;
 import io.jaiclaw.pipeline.tracking.PipelineExecutionTracker;
 import io.jaiclaw.pipeline.validation.PipelineValidator;
 import org.springframework.core.io.ResourceLoader;
@@ -24,6 +27,7 @@ import org.springframework.boot.autoconfigure.AutoConfiguration;
 import org.springframework.boot.autoconfigure.AutoConfigureAfter;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnBean;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnClass;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.ApplicationContext;
@@ -191,6 +195,20 @@ public class PipelineAutoConfiguration {
         return new PipelineExecutionTracker(properties.tracker().maxPerPipeline());
     }
 
+    /**
+     * SEV-063: the single tenant filter every caller-facing surface reads the
+     * tracker through. SINGLE mode (or no {@link TenantGuard}) sees everything;
+     * MULTI mode sees only the caller's own tenant's executions.
+     */
+    @Bean
+    @ConditionalOnMissingBean
+    public ExecutionVisibility pipelineExecutionVisibility(
+            ObjectProvider<TenantGuard> tenantGuardProvider,
+            ObjectProvider<AuthenticatedTenantSupplier> authenticatedTenantSupplierProvider) {
+        return ExecutionVisibility.of(tenantGuardProvider.getIfAvailable(),
+                authenticatedTenantSupplierProvider.getIfAvailable());
+    }
+
     @Bean(destroyMethod = "shutdown")
     public PipelineSyncCoordinator pipelineSyncCoordinator(PipelineProperties properties) {
         return new PipelineSyncCoordinator(properties.sync());
@@ -311,11 +329,16 @@ public class PipelineAutoConfiguration {
     @ConditionalOnBean({PipelineRegistry.class, PipelineExecutionTracker.class})
     public io.jaiclaw.pipeline.render.PipelineRenderService pipelineRenderService(
             PipelineRegistry registry,
-            PipelineExecutionTracker tracker) {
-        return new io.jaiclaw.pipeline.render.PipelineRenderService(
-                registry, tracker,
-                new io.jaiclaw.pipeline.render.PipelineAsciiRenderer(),
-                new io.jaiclaw.pipeline.render.PipelineHtmlRenderer());
+            PipelineExecutionTracker tracker,
+            ObjectProvider<ExecutionVisibility> executionVisibilityProvider) {
+        io.jaiclaw.pipeline.render.PipelineRenderService service =
+                new io.jaiclaw.pipeline.render.PipelineRenderService(
+                        registry, tracker,
+                        new io.jaiclaw.pipeline.render.PipelineAsciiRenderer(),
+                        new io.jaiclaw.pipeline.render.PipelineHtmlRenderer());
+        // SEV-063: render only the caller's own tenant's executions.
+        service.setExecutionVisibility(executionVisibilityProvider.getIfAvailable());
+        return service;
     }
 
     /**
@@ -337,7 +360,7 @@ public class PipelineAutoConfiguration {
             PipelineRegistry registry,
             PipelineExecutionTracker tracker,
             ObjectProvider<io.jaiclaw.pipeline.render.PipelineRenderService> renderProvider,
-            ObjectProvider<io.jaiclaw.core.tenant.TenantGuard> tenantGuardProvider) {
+            ObjectProvider<TenantGuard> tenantGuardProvider) {
         io.jaiclaw.pipeline.render.PipelineRenderService renderService = renderProvider.getIfAvailable();
         // SEV-002: pipeline_trigger takes its tenant from the session, never from the model.
         io.jaiclaw.pipeline.tool.PipelineTools.registerAll(
@@ -364,9 +387,14 @@ public class PipelineAutoConfiguration {
             PipelineGateway gateway,
             PipelineRegistry registry,
             PipelineExecutionTracker tracker,
-            ObjectProvider<io.jaiclaw.pipeline.render.PipelineRenderService> renderProvider) {
-        return new io.jaiclaw.pipeline.mcp.PipelineMcpToolProvider(
-                gateway, registry, tracker, renderProvider.getIfAvailable());
+            ObjectProvider<io.jaiclaw.pipeline.render.PipelineRenderService> renderProvider,
+            ObjectProvider<ExecutionVisibility> executionVisibilityProvider) {
+        io.jaiclaw.pipeline.mcp.PipelineMcpToolProvider provider =
+                new io.jaiclaw.pipeline.mcp.PipelineMcpToolProvider(
+                        gateway, registry, tracker, renderProvider.getIfAvailable());
+        // SEV-063: status/render only see the MCP caller's own tenant's executions.
+        provider.setExecutionVisibility(executionVisibilityProvider.getIfAvailable());
+        return provider;
     }
 
     /**

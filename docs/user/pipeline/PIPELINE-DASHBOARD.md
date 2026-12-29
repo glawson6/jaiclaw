@@ -122,6 +122,43 @@ The agent tools (`pipeline_trigger`) and the `/mcp/pipeline` tools
 take no `tenantId` argument: they run as the calling session's or
 MCP principal's tenant, and ignore a `tenantId` sent anyway.
 
+### Execution visibility (1.5.0, SEV-063)
+
+In multi-tenant mode every caller-facing surface that reads the
+execution tracker shows **only the caller's own tenant's executions**:
+
+| Surface | Caller's tenant comes from |
+|---|---|
+| `GET /api/pipelines/status/{executionId}` | authenticated principal, else the thread's tenant context |
+| `GET /api/pipelines/{id}/render`, `render.html` | authenticated principal, else the thread's tenant context |
+| SSE `GET /api/pipelines/{id}/events`, `/api/pipelines/events` — `snapshot.recentExecutions` and every live event | captured once, when the stream is opened (principal, else thread context) |
+| agent tools `pipeline_status`, `pipeline_render` | the agent session's tenant (`TenantGuard`) |
+| MCP tools `pipeline_status`, `pipeline_render` | the `TenantContext` the MCP host passes in |
+
+The rule (`io.jaiclaw.pipeline.tracking.ExecutionVisibility`):
+
+- An execution is visible only when its `tenantId` equals the caller's
+  tenant. An execution recorded with **no** tenant is visible to nobody,
+  and a caller with no tenant sees nothing.
+- Another tenant's execution is **indistinguishable from a missing one**:
+  the status endpoint returns the same `404 {"error":"No execution found
+  for id: …"}`, the tools return the same "not found" result, and render
+  shows the definition-only view — never a 403, so execution ids cannot
+  be probed.
+- When render (or `mostRecentExecutionId`) picks "the latest execution"
+  of a pipeline, it picks the latest one the caller may see.
+- SSE events published with no tenant are delivered to nobody.
+
+Single-tenant deployments are unchanged: every execution is visible.
+
+`/actuator/pipelines` is an **operator endpoint** and must sit behind
+admin auth like the rest of `/actuator/**`: it returns the full record
+(tenant id, failure reason, stage timings). Its execution data uses the
+same rule, scoped to whatever tenant the operator's request resolves to
+(SEV-010); pipeline definitions are listed for every tenant. The
+dashboard's *Recent executions* panel reads it, so in a multi-tenant
+deployment it shows the operator's resolved tenant only.
+
 ### Coexisting with an OIDC / browser-login surface
 
 Apps that use `jaiclaw-security` in `mode=api-key` and also want a

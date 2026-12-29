@@ -11,7 +11,9 @@ import io.jaiclaw.core.tenant.TenantContextHolder;
 import io.jaiclaw.core.tenant.TenantContextPropagator;
 import io.jaiclaw.core.tenant.TenantGuard;
 import io.jaiclaw.pipeline.PipelineProperties;
+import io.jaiclaw.pipeline.PipelineDefinition;
 import io.jaiclaw.pipeline.PipelineRegistry;
+import io.jaiclaw.pipeline.tracking.ExecutionVisibility;
 import io.jaiclaw.pipeline.tracking.PipelineExecutionSummary;
 import io.jaiclaw.pipeline.tracking.PipelineExecutionTracker;
 import org.slf4j.Logger;
@@ -34,11 +36,21 @@ import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.TimeUnit;
 
 /**
- * Holds {@link SseEmitter}s grouped by {@code (tenantId, pipelineId)} and
- * fans out typed pipeline lifecycle events to each. A sentinel pipeline
- * id {@link #GLOBAL_PIPELINE_ID} provides a whole-system stream — an
- * emitter registered under {@code GLOBAL} sees every event for its
- * tenant regardless of pipeline id.
+ * Holds {@link SseEmitter}s grouped by {@code pipelineId} and fans out
+ * typed pipeline lifecycle events to each. A sentinel pipeline id
+ * {@link #GLOBAL_PIPELINE_ID} provides a whole-system stream — an emitter
+ * registered under {@code GLOBAL} sees every event it may see regardless
+ * of pipeline id.
+ *
+ * <p><b>Tenancy (SEV-063, 1.5.0).</b> Each subscription captures the
+ * subscriber's {@link ExecutionVisibility.Scope} when it connects (the
+ * authenticated principal's tenant, falling back to the thread's tenant
+ * context). Every live event and the initial snapshot's
+ * {@code recentExecutions} pass through that scope: in multi-tenant mode a
+ * subscriber receives only its own tenant's events, an event carrying no
+ * tenant reaches nobody, and a subscriber with no tenant receives no
+ * execution data at all. Single-tenant mode delivers every event to every
+ * subscriber. The per-tenant connection cap is unchanged.
  *
  * <p>Mirrors the kanban module's
  * {@code KanbanEventBroadcaster} — same {@code SmartLifecycle} shape,
@@ -70,7 +82,10 @@ public class PipelineEventBroadcaster implements SmartLifecycle {
     private final PipelineExecutionTracker tracker;
     private final TenantGuard tenantGuard;
     private final PipelineProperties.SseProperties sseProperties;
-    private final ConcurrentMap<Key, List<SseEmitter>> emitters = new ConcurrentHashMap<>();
+    /** Connection-cap bucket for a multi-tenant subscriber that has no tenant. */
+    private static final String NO_TENANT_BUCKET = "";
+
+    private final ConcurrentMap<String, List<Subscription>> subscriptions = new ConcurrentHashMap<>();
     private final ConcurrentMap<String, Integer> connectionsByTenant = new ConcurrentHashMap<>();
     private final ScheduledExecutorService heartbeatScheduler =
             Executors.newSingleThreadScheduledExecutor(r -> {
@@ -79,6 +94,8 @@ public class PipelineEventBroadcaster implements SmartLifecycle {
                 return t;
             });
     private volatile boolean running = false;
+    /** Tenant filter for snapshot + live events; derived from the guard until replaced. */
+    private ExecutionVisibility executionVisibility;
 
     public PipelineEventBroadcaster(PipelineRegistry registry,
                                     PipelineExecutionTracker tracker,
@@ -88,6 +105,18 @@ public class PipelineEventBroadcaster implements SmartLifecycle {
         this.tracker = tracker;
         this.tenantGuard = tenantGuard;
         this.sseProperties = sseProperties;
+        this.executionVisibility = ExecutionVisibility.of(tenantGuard);
+    }
+
+    /**
+     * Replaces the visibility derived from the constructor's {@link TenantGuard}
+     * with a shared one (which also honours the authenticated principal's
+     * tenant). Null keeps the current one.
+     */
+    public void setExecutionVisibility(ExecutionVisibility executionVisibility) {
+        if (executionVisibility != null) {
+            this.executionVisibility = executionVisibility;
+        }
     }
 
     /**
@@ -103,21 +132,24 @@ public class PipelineEventBroadcaster implements SmartLifecycle {
      *         HTTP 429)
      */
     public SseEmitter register(String pipelineId, SseEmitter emitter) {
-        String tenantId = currentTenantId();
-        int after = connectionsByTenant.merge(tenantId, 1, Integer::sum);
+        Objects.requireNonNull(pipelineId, "pipelineId");
+        // SEV-063: capture what this subscriber may see once, at subscribe time.
+        ExecutionVisibility.Scope scope = executionVisibility.forCurrentCaller();
+        String bucket = connectionBucket(scope);
+        int after = connectionsByTenant.merge(bucket, 1, Integer::sum);
         if (after > sseProperties.maxConnections()) {
-            connectionsByTenant.merge(tenantId, -1, Integer::sum);
+            connectionsByTenant.merge(bucket, -1, Integer::sum);
             log.debug("Rejecting SSE connect for tenant {} — at max ({})",
-                    tenantId, sseProperties.maxConnections());
+                    bucket, sseProperties.maxConnections());
             return null;
         }
-        Key key = new Key(tenantId, pipelineId);
-        emitters.computeIfAbsent(key, k -> new CopyOnWriteArrayList<>()).add(emitter);
-        emitter.onCompletion(() -> deregister(key, emitter));
-        emitter.onTimeout(() -> deregister(key, emitter));
-        emitter.onError(throwable -> deregister(key, emitter));
+        Subscription subscription = new Subscription(pipelineId, emitter, scope, bucket);
+        subscriptions.computeIfAbsent(pipelineId, k -> new CopyOnWriteArrayList<>()).add(subscription);
+        emitter.onCompletion(() -> deregister(subscription));
+        emitter.onTimeout(() -> deregister(subscription));
+        emitter.onError(throwable -> deregister(subscription));
         if (sseProperties.includeSnapshot()) {
-            sendInitialSnapshot(emitter, pipelineId);
+            sendInitialSnapshot(emitter, pipelineId, scope);
         }
         return emitter;
     }
@@ -155,37 +187,40 @@ public class PipelineEventBroadcaster implements SmartLifecycle {
     }
 
     /**
-     * Fan an event out to every emitter subscribed under either the
-     * exact pipeline id or the global sentinel, filtered by tenant.
+     * Fan an event out to every subscription under either the exact
+     * pipeline id or the global sentinel whose scope may see the event's
+     * tenant (SEV-063).
      */
     private void fanOut(String pipelineId, String tenantId, String eventName, HookEvent payload) {
-        // Normalize null tenant to the default so single-tenant deployments
-        // fall into the same key namespace as multi-tenant ones.
-        String tenant = tenantId != null ? tenantId : defaultTenantId();
-        sendTo(new Key(tenant, pipelineId), eventName, payload);
-        sendTo(new Key(tenant, GLOBAL_PIPELINE_ID), eventName, payload);
+        if (pipelineId != null) {
+            sendTo(pipelineId, tenantId, eventName, payload);
+        }
+        sendTo(GLOBAL_PIPELINE_ID, tenantId, eventName, payload);
     }
 
-    private void sendTo(Key key, String eventName, Object payload) {
-        List<SseEmitter> targets = emitters.get(key);
+    private void sendTo(String subscriptionKey, String eventTenantId, String eventName, Object payload) {
+        List<Subscription> targets = subscriptions.get(subscriptionKey);
         if (targets == null || targets.isEmpty()) return;
-        List<SseEmitter> snapshot = new ArrayList<>(targets);
-        for (SseEmitter emitter : snapshot) {
+        for (Subscription subscription : new ArrayList<>(targets)) {
+            if (!subscription.scope().canSeeTenant(eventTenantId)) {
+                continue;
+            }
             try {
-                emitter.send(SseEmitter.event().name(eventName).data(payload));
+                subscription.emitter().send(SseEmitter.event().name(eventName).data(payload));
             } catch (IOException | IllegalStateException ex) {
                 log.debug("Dropping SSE emitter due to send failure: {}", ex.getMessage());
-                deregister(key, emitter);
+                deregister(subscription);
             }
         }
     }
 
     public int connectionsForCurrentTenant() {
-        return connectionsByTenant.getOrDefault(currentTenantId(), 0);
+        return connectionsByTenant.getOrDefault(
+                connectionBucket(executionVisibility.forCurrentCaller()), 0);
     }
 
     public int totalConnections() {
-        return emitters.values().stream().mapToInt(List::size).sum();
+        return subscriptions.values().stream().mapToInt(List::size).sum();
     }
 
     // ── SmartLifecycle ──────────────────────────────────────────────
@@ -205,8 +240,8 @@ public class PipelineEventBroadcaster implements SmartLifecycle {
         if (!running) return;
         running = false;
         heartbeatScheduler.shutdownNow();
-        emitters.values().forEach(list -> list.forEach(SseEmitter::complete));
-        emitters.clear();
+        subscriptions.values().forEach(list -> list.forEach(sub -> sub.emitter().complete()));
+        subscriptions.clear();
         connectionsByTenant.clear();
     }
 
@@ -224,20 +259,20 @@ public class PipelineEventBroadcaster implements SmartLifecycle {
     // ── helpers ─────────────────────────────────────────────────────
 
     private void heartbeatAllEmitters() {
-        for (Map.Entry<Key, List<SseEmitter>> entry : emitters.entrySet()) {
-            for (SseEmitter emitter : new ArrayList<>(entry.getValue())) {
+        for (List<Subscription> list : subscriptions.values()) {
+            for (Subscription subscription : new ArrayList<>(list)) {
                 try {
-                    emitter.send(SseEmitter.event().comment("hb"));
+                    subscription.emitter().send(SseEmitter.event().comment("hb"));
                 } catch (IOException | IllegalStateException e) {
-                    deregister(entry.getKey(), emitter);
+                    deregister(subscription);
                 }
             }
         }
     }
 
-    private void sendInitialSnapshot(SseEmitter emitter, String pipelineId) {
+    private void sendInitialSnapshot(SseEmitter emitter, String pipelineId, ExecutionVisibility.Scope scope) {
         try {
-            Map<String, Object> snapshot = buildSnapshot(pipelineId);
+            Map<String, Object> snapshot = buildSnapshot(pipelineId, scope);
             emitter.send(SseEmitter.event().name("snapshot").data(snapshot));
         } catch (IOException | IllegalStateException e) {
             log.debug("Initial pipeline snapshot send failed: {}", e.getMessage());
@@ -249,9 +284,10 @@ public class PipelineEventBroadcaster implements SmartLifecycle {
      * pipeline id, includes that pipeline's definition + its recent
      * executions. For {@link #GLOBAL_PIPELINE_ID}, includes every
      * registered pipeline id (definitions only — not their history, to
-     * keep the initial event bounded).
+     * keep the initial event bounded). Executions are limited to what
+     * {@code scope} may see.
      */
-    private Map<String, Object> buildSnapshot(String pipelineId) {
+    private Map<String, Object> buildSnapshot(String pipelineId, ExecutionVisibility.Scope scope) {
         Map<String, Object> out = new LinkedHashMap<>();
         out.put("pipelineId", pipelineId);
         if (GLOBAL_PIPELINE_ID.equals(pipelineId)) {
@@ -267,7 +303,7 @@ public class PipelineEventBroadcaster implements SmartLifecycle {
             }
             out.put("pipelines", pipelines);
         } else if (registry != null) {
-            var def = registry.get(pipelineId);
+            PipelineDefinition def = registry.get(pipelineId);
             if (def != null) {
                 Map<String, Object> summary = new LinkedHashMap<>();
                 summary.put("id", def.id());
@@ -279,42 +315,48 @@ public class PipelineEventBroadcaster implements SmartLifecycle {
                 out.put("definition", summary);
             }
             if (tracker != null) {
-                List<PipelineExecutionSummary> recent = tracker.recent(pipelineId);
-                out.put("recentExecutions", recent == null ? List.of() : recent);
+                // SEV-063: only this subscriber's tenant's executions.
+                List<PipelineExecutionSummary> recent = scope.recent(tracker, pipelineId);
+                out.put("recentExecutions", recent);
             }
         }
         return out;
     }
 
-    private void deregister(Key key, SseEmitter emitter) {
-        List<SseEmitter> list = emitters.get(key);
-        if (list != null && list.remove(emitter)) {
-            connectionsByTenant.merge(key.tenantId(), -1, (oldValue, delta) -> {
+    private void deregister(Subscription subscription) {
+        List<Subscription> list = subscriptions.get(subscription.pipelineId());
+        if (list != null && list.remove(subscription)) {
+            connectionsByTenant.merge(subscription.connectionBucket(), -1, (oldValue, delta) -> {
                 int next = oldValue + delta;
                 return next <= 0 ? null : next;
             });
-            if (list.isEmpty()) emitters.remove(key, list);
+            if (list.isEmpty()) subscriptions.remove(subscription.pipelineId(), list);
         }
     }
 
-    private String currentTenantId() {
-        if (TenantContextHolder.get() != null) {
+    /**
+     * The per-tenant connection-cap bucket. Multi-tenant: the subscriber's
+     * tenant (or a shared no-tenant bucket). Single-tenant: as before 1.5.0 —
+     * the thread's tenant if any, else the default tenant id.
+     */
+    private String connectionBucket(ExecutionVisibility.Scope scope) {
+        if (executionVisibility.isMultiTenant()) {
+            return scope.tenantId() != null ? scope.tenantId() : NO_TENANT_BUCKET;
+        }
+        if (TenantContextHolder.get() != null && TenantContextHolder.get().getTenantId() != null) {
             return TenantContextHolder.get().getTenantId();
-        }
-        return defaultTenantId();
-    }
-
-    private String defaultTenantId() {
-        if (tenantGuard != null && tenantGuard.isMultiTenant()) {
-            return tenantGuard.requireTenantIfMulti();
         }
         return tenantGuard != null ? tenantGuard.getProperties().defaultTenantId() : "default";
     }
 
-    private record Key(String tenantId, String pipelineId) {
-        Key {
-            Objects.requireNonNull(tenantId, "tenantId");
+    /** One subscriber: its emitter plus the scope captured when it connected. */
+    private record Subscription(String pipelineId, SseEmitter emitter,
+                                ExecutionVisibility.Scope scope, String connectionBucket) {
+        Subscription {
             Objects.requireNonNull(pipelineId, "pipelineId");
+            Objects.requireNonNull(emitter, "emitter");
+            Objects.requireNonNull(scope, "scope");
+            Objects.requireNonNull(connectionBucket, "connectionBucket");
         }
     }
 }

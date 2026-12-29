@@ -2,6 +2,7 @@ package io.jaiclaw.pipeline.actuator;
 
 import io.jaiclaw.core.tenant.TenantGuard;
 import io.jaiclaw.pipeline.PipelineRegistry;
+import io.jaiclaw.pipeline.tracking.ExecutionVisibility;
 import io.jaiclaw.pipeline.tracking.PipelineExecutionTracker;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.boot.autoconfigure.AutoConfiguration;
@@ -31,7 +32,11 @@ public class PipelineActuatorConfiguration {
     public PipelineActuatorEndpoint pipelineActuatorEndpoint(
             PipelineRegistry registry,
             PipelineExecutionTracker tracker,
-            ObjectProvider<TenantGuard> tenantGuard) {
-        return new PipelineActuatorEndpoint(registry, tracker, tenantGuard.getIfAvailable());
+            ObjectProvider<TenantGuard> tenantGuard,
+            ObjectProvider<ExecutionVisibility> executionVisibility) {
+        PipelineActuatorEndpoint endpoint =
+                new PipelineActuatorEndpoint(registry, tracker, tenantGuard.getIfAvailable());
+        endpoint.setExecutionVisibility(executionVisibility.getIfAvailable());
+        return endpoint;
     }
 }

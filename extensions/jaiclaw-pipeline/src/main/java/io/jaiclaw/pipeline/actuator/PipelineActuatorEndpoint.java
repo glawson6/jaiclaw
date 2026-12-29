@@ -3,6 +3,7 @@ package io.jaiclaw.pipeline.actuator;
 import io.jaiclaw.core.tenant.TenantGuard;
 import io.jaiclaw.pipeline.PipelineDefinition;
 import io.jaiclaw.pipeline.PipelineRegistry;
+import io.jaiclaw.pipeline.tracking.ExecutionVisibility;
 import io.jaiclaw.pipeline.tracking.PipelineExecutionSummary;
 import io.jaiclaw.pipeline.tracking.PipelineExecutionTracker;
 import org.jspecify.annotations.Nullable;
@@ -13,12 +14,20 @@ import org.springframework.boot.actuate.endpoint.annotation.Selector;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.Objects;
 import java.util.Optional;
 
 /**
  * Spring Boot Actuator endpoint exposing pipeline metadata and recent executions
  * under {@code /actuator/pipelines}.
+ *
+ * <p>This is an operator endpoint: it returns the full execution record
+ * (tenant id, failure reason, stage timings) and must sit behind admin auth,
+ * like every other {@code /actuator/**} path. In multi-tenant mode its
+ * execution data is still filtered to the caller's tenant (SEV-010) through
+ * the same {@link ExecutionVisibility} rule as the caller-facing surfaces, so
+ * an operator sees only the tenant their request resolves to; pipeline
+ * definitions ({@code GET /actuator/pipelines}) are listed for every tenant.
+ * Single-tenant mode shows everything.
  */
 @Endpoint(id = "pipelines")
 public class PipelineActuatorEndpoint {
@@ -26,13 +35,10 @@ public class PipelineActuatorEndpoint {
     private final PipelineRegistry registry;
     private final PipelineExecutionTracker tracker;
     /**
-     * Multi-tenant filter. Nullable for back-compat with apps that
-     * don't wire a {@link TenantGuard} bean. When non-null AND
-     * {@link TenantGuard#isMultiTenant()}, execution data is filtered
-     * to the current thread's tenant (SEV-010).
+     * Multi-tenant filter (SEV-010, SEV-063). Built from the optional
+     * {@link TenantGuard}; unrestricted when none is wired or in SINGLE mode.
      */
-    @Nullable
-    private final TenantGuard tenantGuard;
+    private ExecutionVisibility executionVisibility;
 
     public PipelineActuatorEndpoint(PipelineRegistry registry, PipelineExecutionTracker tracker) {
         this(registry, tracker, null);
@@ -42,7 +48,18 @@ public class PipelineActuatorEndpoint {
                                     @Nullable TenantGuard tenantGuard) {
         this.registry = registry;
         this.tracker = tracker;
-        this.tenantGuard = tenantGuard;
+        this.executionVisibility = ExecutionVisibility.of(tenantGuard);
+    }
+
+    /**
+     * Replaces the visibility derived from the constructor's {@link TenantGuard}
+     * with a shared one (which also honours the authenticated principal's
+     * tenant). Null keeps the current one.
+     */
+    public void setExecutionVisibility(@Nullable ExecutionVisibility executionVisibility) {
+        if (executionVisibility != null) {
+            this.executionVisibility = executionVisibility;
+        }
     }
 
     /** {@code GET /actuator/pipelines} — list all registered pipelines. */
@@ -67,8 +84,7 @@ public class PipelineActuatorEndpoint {
         Map<String, Object> result = new LinkedHashMap<>();
         result.put("definition", summarize(definition));
         if (tracker != null) {
-            result.put("recentExecutions", tracker.recent(id).stream()
-                    .filter(this::visibleToCurrentTenant)
+            result.put("recentExecutions", executionVisibility.forCurrentCaller().recent(tracker, id).stream()
                     .map(PipelineActuatorEndpoint::summarize)
                     .toList());
         } else {
@@ -83,31 +99,15 @@ public class PipelineActuatorEndpoint {
         if (tracker == null) {
             return Map.of("error", "Execution tracker is disabled");
         }
-        Optional<PipelineExecutionSummary> summary = tracker.byId(executionId);
-        if (summary.isEmpty()
-                || !id.equals(summary.get().pipelineId())
-                || !visibleToCurrentTenant(summary.get())) {
+        Optional<PipelineExecutionSummary> summary =
+                executionVisibility.forCurrentCaller().byId(tracker, executionId);
+        if (summary.isEmpty() || !id.equals(summary.get().pipelineId())) {
             // SEV-010: in multi-tenant mode, treat cross-tenant lookups
             // exactly like not-found so we don't leak the existence of
             // another tenant's execution, let alone its failure reason.
             return Map.of("error", "Execution '" + executionId + "' not found for pipeline '" + id + "'");
         }
         return summarize(summary.get());
-    }
-
-    /**
-     * SEV-010: multi-tenant visibility filter for execution data.
-     * In SINGLE mode or when no {@link TenantGuard} is wired, returns
-     * {@code true} for all summaries. In MULTI mode returns {@code true}
-     * only when the summary's tenant matches the current thread's
-     * tenant context.
-     */
-    private boolean visibleToCurrentTenant(PipelineExecutionSummary summary) {
-        if (tenantGuard == null || !tenantGuard.isMultiTenant()) {
-            return true;
-        }
-        String currentTenant = tenantGuard.requireTenantIfMulti();
-        return Objects.equals(currentTenant, summary.tenantId());
     }
 
     private static Map<String, Object> summarize(PipelineDefinition definition) {

@@ -3,6 +3,7 @@ package io.jaiclaw.pipeline.web;
 import io.jaiclaw.core.tenant.TenantGuard;
 import io.jaiclaw.pipeline.PipelineProperties;
 import io.jaiclaw.pipeline.PipelineRegistry;
+import io.jaiclaw.pipeline.tracking.ExecutionVisibility;
 import io.jaiclaw.pipeline.tracking.PipelineExecutionTracker;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.boot.autoconfigure.AutoConfiguration;
@@ -39,6 +40,7 @@ public class PipelineWebSseConfiguration {
             PipelineRegistry registry,
             PipelineExecutionTracker tracker,
             ObjectProvider<TenantGuard> tenantGuardProvider,
+            ObjectProvider<ExecutionVisibility> executionVisibilityProvider,
             PipelineProperties properties) {
         // Resolve SseProperties from the parent PipelineProperties record —
         // Spring doesn't auto-expose nested @ConfigurationProperties records
@@ -47,8 +49,11 @@ public class PipelineWebSseConfiguration {
         PipelineProperties.SseProperties sse = properties.sse() != null
                 ? properties.sse()
                 : PipelineProperties.SseProperties.DEFAULT;
-        return new PipelineEventBroadcaster(
+        PipelineEventBroadcaster broadcaster = new PipelineEventBroadcaster(
                 registry, tracker, tenantGuardProvider.getIfAvailable(), sse);
+        // SEV-063: each subscriber sees only its own tenant's executions and events.
+        broadcaster.setExecutionVisibility(executionVisibilityProvider.getIfAvailable());
+        return broadcaster;
     }
 
     @Bean

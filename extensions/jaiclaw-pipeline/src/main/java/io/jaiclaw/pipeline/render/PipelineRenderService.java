@@ -2,10 +2,10 @@ package io.jaiclaw.pipeline.render;
 
 import io.jaiclaw.pipeline.PipelineDefinition;
 import io.jaiclaw.pipeline.PipelineRegistry;
+import io.jaiclaw.pipeline.tracking.ExecutionVisibility;
 import io.jaiclaw.pipeline.tracking.PipelineExecutionSummary;
 import io.jaiclaw.pipeline.tracking.PipelineExecutionTracker;
 
-import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
 
@@ -26,6 +26,14 @@ import java.util.Optional;
  *       status null). Useful for showing the pipeline structure before
  *       it's ever run.</li>
  * </ul>
+ *
+ * <p><b>Tenancy (SEV-063, 1.5.0).</b> Executions are read through an
+ * {@link ExecutionVisibility.Scope}. The overloads without a scope use
+ * {@link ExecutionVisibility#forCurrentCaller()} of the visibility wired via
+ * {@link #setExecutionVisibility}. In multi-tenant mode another tenant's
+ * execution is treated exactly like a missing one — the definition-only view
+ * is rendered — and "the most recent execution" means the most recent one the
+ * caller may see. Single-tenant mode is unchanged.
  */
 public class PipelineRenderService {
 
@@ -49,6 +57,8 @@ public class PipelineRenderService {
     private final PipelineExecutionTracker tracker;
     private final PipelineAsciiRenderer asciiRenderer;
     private final PipelineHtmlRenderer htmlRenderer;
+    /** Tenant filter for execution data; unrestricted until wired. */
+    private ExecutionVisibility executionVisibility = ExecutionVisibility.unrestricted();
 
     public PipelineRenderService(PipelineRegistry registry,
                                  PipelineExecutionTracker tracker,
@@ -60,13 +70,31 @@ public class PipelineRenderService {
         this.htmlRenderer = htmlRenderer;
     }
 
+    /** Wires the tenant filter. Null restores the unrestricted (single-tenant) behaviour. */
+    public void setExecutionVisibility(ExecutionVisibility executionVisibility) {
+        this.executionVisibility = executionVisibility != null
+                ? executionVisibility
+                : ExecutionVisibility.unrestricted();
+    }
+
+    /** The current caller's scope under the wired visibility. */
+    private ExecutionVisibility.Scope callerScope() {
+        return executionVisibility.forCurrentCaller();
+    }
+
     /**
      * Render one pipeline as ASCII in the given view + profile. When
      * {@code executionId} is null, resolves to the most recent execution
      * (or the definition-only view when no runs exist yet).
      */
     public String renderAscii(String pipelineId, String executionId, View view, RenderProfile profile) {
-        PipelineViewModel vm = viewModel(pipelineId, executionId);
+        return renderAscii(pipelineId, executionId, view, profile, callerScope());
+    }
+
+    /** As {@link #renderAscii(String, String, View, RenderProfile)}, for an explicit caller scope. */
+    public String renderAscii(String pipelineId, String executionId, View view, RenderProfile profile,
+                              ExecutionVisibility.Scope scope) {
+        PipelineViewModel vm = viewModel(pipelineId, executionId, scope);
         View effectiveView = view == null ? View.COMPACT : view;
         RenderProfile effectiveProfile = profile == null ? RenderProfile.SHELL_80 : profile;
         return switch (effectiveView) {
@@ -84,7 +112,13 @@ public class PipelineRenderService {
      */
     public String renderHtml(String pipelineId, String executionId, View view,
                              PipelineHtmlRenderer.FlowFormat format) {
-        PipelineViewModel vm = viewModel(pipelineId, executionId);
+        return renderHtml(pipelineId, executionId, view, format, callerScope());
+    }
+
+    /** As {@link #renderHtml(String, String, View, PipelineHtmlRenderer.FlowFormat)}, for an explicit caller scope. */
+    public String renderHtml(String pipelineId, String executionId, View view,
+                             PipelineHtmlRenderer.FlowFormat format, ExecutionVisibility.Scope scope) {
+        PipelineViewModel vm = viewModel(pipelineId, executionId, scope);
         View effectiveView = view == null ? View.COMPACT : view;
         PipelineHtmlRenderer.FlowFormat effectiveFormat =
                 format == null ? PipelineHtmlRenderer.FlowFormat.DIV : format;
@@ -104,6 +138,16 @@ public class PipelineRenderService {
      * @throws IllegalArgumentException when {@code pipelineId} is unknown
      */
     public PipelineViewModel viewModel(String pipelineId, String executionId) {
+        return viewModel(pipelineId, executionId, callerScope());
+    }
+
+    /**
+     * As {@link #viewModel(String, String)}, for an explicit caller scope. An
+     * execution outside {@code scope} is treated as missing.
+     *
+     * @throws IllegalArgumentException when {@code pipelineId} is unknown
+     */
+    public PipelineViewModel viewModel(String pipelineId, String executionId, ExecutionVisibility.Scope scope) {
         if (pipelineId == null || pipelineId.isBlank()) {
             throw new IllegalArgumentException("pipelineId must not be blank");
         }
@@ -111,25 +155,22 @@ public class PipelineRenderService {
         if (definition == null) {
             throw new IllegalArgumentException("Unknown pipeline id: " + pipelineId);
         }
-        PipelineExecutionSummary summary = resolveExecution(pipelineId, executionId);
+        PipelineExecutionSummary summary = resolveExecution(pipelineId, executionId,
+                scope != null ? scope : ExecutionVisibility.Scope.NONE);
         return PipelineViewModel.of(definition, summary);
     }
 
-    private PipelineExecutionSummary resolveExecution(String pipelineId, String executionId) {
+    private PipelineExecutionSummary resolveExecution(String pipelineId, String executionId,
+                                                      ExecutionVisibility.Scope scope) {
         if (tracker == null) {
             return null;
         }
         if (executionId != null && !executionId.isBlank()) {
-            return tracker.byId(executionId).orElse(null);
+            return scope.byId(tracker, executionId).orElse(null);
         }
-        // No explicit execution — grab the most-recent for this pipeline.
-        List<PipelineExecutionSummary> recent = tracker.recent(pipelineId);
-        if (recent == null || recent.isEmpty()) {
-            return null;
-        }
-        // PipelineExecutionTracker.recent(...) returns newest-first per its
-        // ring-buffer contract; front is the freshest.
-        return recent.get(0);
+        // No explicit execution — the newest one this caller may see. The
+        // tracker keeps executions oldest-first, so that is the last entry.
+        return scope.latest(tracker, pipelineId).orElse(null);
     }
 
     /**
@@ -143,14 +184,18 @@ public class PipelineRenderService {
     }
 
     /**
-     * The most recent execution id for a pipeline, or empty when none
-     * has run yet. Useful for the shell command's {@code --execution}
-     * default resolution.
+     * The most recent execution id for a pipeline visible to the current
+     * caller, or empty when none has run yet. Useful for the shell
+     * command's {@code --execution} default resolution.
      */
     public Optional<String> mostRecentExecutionId(String pipelineId) {
+        return mostRecentExecutionId(pipelineId, callerScope());
+    }
+
+    /** As {@link #mostRecentExecutionId(String)}, for an explicit caller scope. */
+    public Optional<String> mostRecentExecutionId(String pipelineId, ExecutionVisibility.Scope scope) {
         if (tracker == null) return Optional.empty();
-        List<PipelineExecutionSummary> recent = tracker.recent(pipelineId);
-        if (recent == null || recent.isEmpty()) return Optional.empty();
-        return Optional.ofNullable(recent.get(0).executionId());
+        ExecutionVisibility.Scope effective = scope != null ? scope : ExecutionVisibility.Scope.NONE;
+        return effective.latest(tracker, pipelineId).map(PipelineExecutionSummary::executionId);
     }
 }

@@ -156,4 +156,36 @@ class PipelineActuatorEndpointTenantFilterSpec extends Specification {
         result.get("tenantId") == "acme"
         result.get("status") == "SUCCESS"
     }
+
+    // ── SEV-063: the shared ExecutionVisibility rule ──────────────────
+
+    def "MULTI mode with no tenant context sees no executions instead of failing"() {
+        given:
+        PipelineActuatorEndpoint endpoint = new PipelineActuatorEndpoint(
+                registry, tracker, guard(TenantMode.MULTI))
+        registry.register(pipe("a"))
+        tracker.started(ctx("e-acme", "a", "acme"))
+        tracker.started(ctx("e-none", "a", null))
+
+        when:
+        Map<String, Object> list = endpoint.byId("a")
+        Map<String, Object> byId = endpoint.executionById("a", "e-none")
+
+        then:
+        (list.get("recentExecutions") as List).isEmpty()
+        byId.containsKey("error")
+    }
+
+    def "MULTI mode hides an execution recorded with no tenant"() {
+        given:
+        PipelineActuatorEndpoint endpoint = new PipelineActuatorEndpoint(
+                registry, tracker, guard(TenantMode.MULTI))
+        registry.register(pipe("a"))
+        tracker.started(ctx("e-none", "a", null))
+        TenantContextHolder.set(new DefaultTenantContext("acme", "acme"))
+
+        expect:
+        endpoint.executionById("a", "e-none").containsKey("error")
+        (endpoint.byId("a").get("recentExecutions") as List).isEmpty()
+    }
 }

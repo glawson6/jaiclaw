@@ -60,7 +60,8 @@ class PipelineMcpToolProviderSpec extends Specification {
         given:
         renderService.renderAscii("p1", null,
                 io.jaiclaw.pipeline.render.PipelineRenderService.View.COMPACT,
-                io.jaiclaw.pipeline.render.RenderProfile.SHELL_80) >> "RENDERED"
+                io.jaiclaw.pipeline.render.RenderProfile.SHELL_80,
+                io.jaiclaw.pipeline.tracking.ExecutionVisibility.Scope.ALL) >> "RENDERED"
 
         when:
         def result = provider.execute("pipeline_render",

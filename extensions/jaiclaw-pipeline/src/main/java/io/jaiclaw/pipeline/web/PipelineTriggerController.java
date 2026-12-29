@@ -3,6 +3,7 @@ package io.jaiclaw.pipeline.web;
 import io.jaiclaw.pipeline.PipelineProperties;
 import io.jaiclaw.pipeline.gateway.PipelineExecutionHandle;
 import io.jaiclaw.pipeline.gateway.PipelineGateway;
+import io.jaiclaw.pipeline.tracking.ExecutionVisibility;
 import io.jaiclaw.pipeline.tracking.PipelineExecutionSummary;
 import io.jaiclaw.pipeline.tracking.PipelineExecutionTracker;
 import org.slf4j.Logger;
@@ -47,6 +48,11 @@ import java.util.Map;
  * different tenant is refused with 403 unless the principal holds
  * {@code jaiclaw.pipeline.http-trigger.tenant-override-role}. See
  * {@link PipelineTriggerTenantPolicy}. Single-tenant mode is unchanged.
+ *
+ * <p>Status lookups are tenant-scoped too (SEV-063, 1.5.0): in multi-tenant
+ * mode {@code GET /status/{executionId}} answers only for an execution of the
+ * caller's own tenant. Another tenant's execution, or one recorded with no
+ * tenant, gets the same 404 as an unknown id. See {@link ExecutionVisibility}.
  */
 @RestController
 @RequestMapping("${jaiclaw.pipeline.http-trigger.base-path:/api/pipelines}")
@@ -67,6 +73,11 @@ public class PipelineTriggerController {
      * policy (pass-through); the auto-configuration always wires the real one.
      */
     private PipelineTriggerTenantPolicy tenantPolicy = PipelineTriggerTenantPolicy.singleTenant();
+    /**
+     * Decides which executions the status endpoint may report. Defaults to
+     * unrestricted (single-tenant); the auto-configuration wires the real one.
+     */
+    private ExecutionVisibility executionVisibility = ExecutionVisibility.unrestricted();
 
     public PipelineTriggerController(
             PipelineGateway gateway,
@@ -85,6 +96,13 @@ public class PipelineTriggerController {
     /** Wires the tenant policy. Null restores the single-tenant pass-through. */
     public void setTenantPolicy(PipelineTriggerTenantPolicy tenantPolicy) {
         this.tenantPolicy = tenantPolicy != null ? tenantPolicy : PipelineTriggerTenantPolicy.singleTenant();
+    }
+
+    /** Wires the execution tenant filter. Null restores the unrestricted behaviour. */
+    public void setExecutionVisibility(ExecutionVisibility executionVisibility) {
+        this.executionVisibility = executionVisibility != null
+                ? executionVisibility
+                : ExecutionVisibility.unrestricted();
     }
 
     @PostMapping("/trigger")
@@ -172,7 +190,8 @@ public class PipelineTriggerController {
                             "Execution tracking is not enabled — set "
                                     + "jaiclaw.pipeline.tracker.enabled=true to expose status"));
         }
-        return tracker.byId(executionId)
+        // SEV-063: another tenant's execution is indistinguishable from a missing one.
+        return executionVisibility.forCurrentCaller().byId(tracker, executionId)
                 .<ResponseEntity<?>>map(summary -> ResponseEntity.ok(toStatusBody(summary)))
                 .orElseGet(() -> ResponseEntity.status(HttpStatus.NOT_FOUND)
                         .body(new ErrorBody("No execution found for id: " + executionId)));

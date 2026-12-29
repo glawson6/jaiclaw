@@ -12,6 +12,7 @@ import io.jaiclaw.pipeline.gateway.PipelineExecutionResult;
 import io.jaiclaw.pipeline.gateway.PipelineGateway;
 import io.jaiclaw.pipeline.render.PipelineRenderService;
 import io.jaiclaw.pipeline.render.RenderProfile;
+import io.jaiclaw.pipeline.tracking.ExecutionVisibility;
 import io.jaiclaw.pipeline.tracking.PipelineExecutionSummary;
 import io.jaiclaw.pipeline.tracking.PipelineExecutionTracker;
 import org.slf4j.Logger;
@@ -52,6 +53,14 @@ import java.util.Optional;
  * else. They take no {@code tenantId} argument; one sent anyway is ignored
  * and logged at DEBUG (SEV-002, 1.5.0). Before 1.5.0 a matching
  * {@code tenantId} was accepted and a mismatching one rejected.
+ *
+ * <p><b>Execution visibility (SEV-063, 1.5.0).</b> {@code pipeline_status}
+ * and {@code pipeline_render} read executions through
+ * {@link ExecutionVisibility#forTenant} with the received
+ * {@link TenantContext}'s tenant. In multi-tenant mode another tenant's
+ * execution — or one recorded with no tenant — reads as "not found" (status)
+ * or as no execution at all (render), and the default "most recent" execution
+ * is the most recent one the caller may see. Single-tenant mode is unchanged.
  */
 public class PipelineMcpToolProvider implements McpToolProvider {
 
@@ -62,6 +71,8 @@ public class PipelineMcpToolProvider implements McpToolProvider {
     private final PipelineRegistry registry;
     private final PipelineExecutionTracker tracker;
     private final PipelineRenderService renderService;
+    /** Tenant filter for status/render; unrestricted until wired. */
+    private ExecutionVisibility executionVisibility = ExecutionVisibility.unrestricted();
 
     /**
      * Primary constructor. {@code renderService} may be null — the
@@ -86,6 +97,13 @@ public class PipelineMcpToolProvider implements McpToolProvider {
                                    PipelineRegistry registry,
                                    PipelineExecutionTracker tracker) {
         this(gateway, registry, tracker, null);
+    }
+
+    /** Wires the execution tenant filter. Null restores the unrestricted behaviour. */
+    public void setExecutionVisibility(ExecutionVisibility executionVisibility) {
+        this.executionVisibility = executionVisibility != null
+                ? executionVisibility
+                : ExecutionVisibility.unrestricted();
     }
 
     @Override
@@ -133,8 +151,8 @@ public class PipelineMcpToolProvider implements McpToolProvider {
                     case "pipeline_list" -> handleList();
                     case "pipeline_trigger" -> handleTrigger(args, tenant);
                     case "pipeline_trigger_sync" -> handleTriggerSync(args, tenant);
-                    case "pipeline_status" -> handleStatus(args);
-                    case "pipeline_render" -> handleRender(args);
+                    case "pipeline_status" -> handleStatus(args, tenant);
+                    case "pipeline_render" -> handleRender(args, tenant);
                     default -> McpToolResult.error("Unknown tool: " + toolName);
                 };
             } catch (Exception e) {
@@ -204,16 +222,17 @@ public class PipelineMcpToolProvider implements McpToolProvider {
         return McpToolResult.success(JSON.writeValueAsString(result));
     }
 
-    private McpToolResult handleStatus(Map<String, Object> args) throws Exception {
+    private McpToolResult handleStatus(Map<String, Object> args, TenantContext tenant) throws Exception {
         String executionId = requireString(args, "executionId");
-        Optional<PipelineExecutionSummary> found = tracker.byId(executionId);
+        // SEV-063: another tenant's execution reads exactly like a missing one.
+        Optional<PipelineExecutionSummary> found = callerScope(tenant).byId(tracker, executionId);
         if (found.isEmpty()) {
             return McpToolResult.error("Execution not found: " + executionId);
         }
         return McpToolResult.success(JSON.writeValueAsString(found.get()));
     }
 
-    private McpToolResult handleRender(Map<String, Object> args) {
+    private McpToolResult handleRender(Map<String, Object> args, TenantContext tenant) {
         if (renderService == null) {
             return McpToolResult.error("Render service not available");
         }
@@ -224,7 +243,8 @@ public class PipelineMcpToolProvider implements McpToolProvider {
                     optionalString(args, "view", "compact"));
             RenderProfile profile = RenderProfile.fromString(
                     optionalString(args, "profile", "shell_80"));
-            String rendered = renderService.renderAscii(pipelineId, executionId, view, profile);
+            String rendered = renderService.renderAscii(pipelineId, executionId, view, profile,
+                    callerScope(tenant));
             return McpToolResult.success(rendered);
         } catch (IllegalArgumentException e) {
             return McpToolResult.error(e.getMessage());
@@ -232,6 +252,11 @@ public class PipelineMcpToolProvider implements McpToolProvider {
     }
 
     // --- helpers ---
+
+    /** The MCP caller's view of the tracker, from the {@link TenantContext} the host passed in. */
+    private ExecutionVisibility.Scope callerScope(TenantContext tenant) {
+        return executionVisibility.forTenant(tenant != null ? tenant.getTenantId() : null);
+    }
 
     /**
      * The tenant to run as: the MCP caller's own. A {@code tenantId} argument is

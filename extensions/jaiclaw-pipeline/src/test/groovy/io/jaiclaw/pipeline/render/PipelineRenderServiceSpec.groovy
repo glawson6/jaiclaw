@@ -85,9 +85,9 @@ class PipelineRenderServiceSpec extends Specification {
         !service.pipelineExists("")
     }
 
-    def "mostRecentExecutionId returns the top of the ring buffer"() {
+    def "mostRecentExecutionId returns the newest entry (the tracker keeps oldest-first)"() {
         given:
-        tracker.recent("p1") >> [summarySuccess("newer", "p1"), summarySuccess("older", "p1")]
+        tracker.recent("p1") >> [summarySuccess("older", "p1"), summarySuccess("newer", "p1")]
 
         when:
         def result = service.mostRecentExecutionId("p1")

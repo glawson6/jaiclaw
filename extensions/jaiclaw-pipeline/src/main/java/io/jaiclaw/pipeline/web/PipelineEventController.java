@@ -37,6 +37,10 @@ import java.util.Map;
  * {@code jaiclaw.pipeline.sse.timeout-seconds} (default 300). Clients
  * should reconnect on browser-level errors via {@code EventSource}'s
  * built-in auto-retry.
+ *
+ * <p>Tenancy (SEV-063, 1.5.0): in multi-tenant mode both streams — the
+ * snapshot's {@code recentExecutions} and every live event — carry only the
+ * subscriber's own tenant's executions. See {@link PipelineEventBroadcaster}.
  */
 @RestController
 @RequestMapping("${jaiclaw.pipeline.http-trigger.base-path:/api/pipelines}")
