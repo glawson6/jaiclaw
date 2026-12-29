@@ -40,9 +40,13 @@ import java.util.Map;
  * {@code tenantId}, or stage-internal data). Operators who need the full
  * record use the actuator endpoint.
  *
- * <p>Authentication and authorization are delegated to the Spring
- * Security filter chain — this controller does no in-method auth
- * checks.
+ * <p>Authentication is delegated to the Spring Security filter chain.
+ * The one in-method check is tenancy (SEV-001, 1.5.0): in multi-tenant
+ * mode the pipeline runs as the authenticated principal's tenant, and a
+ * caller-supplied {@code X-Tenant-Id} / body {@code tenantId} naming a
+ * different tenant is refused with 403 unless the principal holds
+ * {@code jaiclaw.pipeline.http-trigger.tenant-override-role}. See
+ * {@link PipelineTriggerTenantPolicy}. Single-tenant mode is unchanged.
  */
 @RestController
 @RequestMapping("${jaiclaw.pipeline.http-trigger.base-path:/api/pipelines}")
@@ -58,6 +62,11 @@ public class PipelineTriggerController {
      * of every release before 1.2.0.
      */
     private EmergencyStop emergencyStop;
+    /**
+     * Decides the tenant a trigger runs as. Defaults to the single-tenant
+     * policy (pass-through); the auto-configuration always wires the real one.
+     */
+    private PipelineTriggerTenantPolicy tenantPolicy = PipelineTriggerTenantPolicy.singleTenant();
 
     public PipelineTriggerController(
             PipelineGateway gateway,
@@ -71,6 +80,11 @@ public class PipelineTriggerController {
     /** Wires the global emergency stop. Optional; null disables the check. */
     public void setEmergencyStop(EmergencyStop emergencyStop) {
         this.emergencyStop = emergencyStop;
+    }
+
+    /** Wires the tenant policy. Null restores the single-tenant pass-through. */
+    public void setTenantPolicy(PipelineTriggerTenantPolicy tenantPolicy) {
+        this.tenantPolicy = tenantPolicy != null ? tenantPolicy : PipelineTriggerTenantPolicy.singleTenant();
     }
 
     @PostMapping("/trigger")
@@ -96,6 +110,17 @@ public class PipelineTriggerController {
             return ResponseEntity.badRequest()
                     .body(new ErrorBody("'pipeline' field is required"));
         }
+
+        // SEV-001: the tenant comes from the authenticated principal. A caller-named
+        // tenant is honoured only when it is the caller's own or the caller holds the
+        // override role. The body stays generic; the policy logs the detail at WARN.
+        PipelineTriggerTenantPolicy.Decision tenantDecision =
+                tenantPolicy.resolve(firstNonBlank(tenantIdHeader, request.tenantId()));
+        if (!tenantDecision.allowed()) {
+            return ResponseEntity.status(HttpStatus.FORBIDDEN)
+                    .body(new ErrorBody("Forbidden"));
+        }
+
         Map<String, String> allowed = properties.httpTrigger().allowed();
         String pipelineId = allowed.get(alias);
         if (pipelineId == null) {
@@ -105,7 +130,7 @@ public class PipelineTriggerController {
                     .body(new ErrorBody("Unknown pipeline: " + alias));
         }
 
-        String tenantId      = firstNonBlank(tenantIdHeader, request.tenantId());
+        String tenantId      = tenantDecision.tenantId();
         String correlationId = firstNonBlank(corrIdHeader,   request.correlationId());
 
         if (!request.metadata().isEmpty()) {

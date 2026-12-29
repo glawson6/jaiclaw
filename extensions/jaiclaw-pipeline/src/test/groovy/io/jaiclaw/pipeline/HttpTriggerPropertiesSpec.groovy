@@ -21,7 +21,7 @@ class HttpTriggerPropertiesSpec extends Specification {
 
     def "blank basePath falls back to /api/pipelines"() {
         when:
-        HttpTriggerProperties props = new HttpTriggerProperties(true, "  ", ["alias": "pipe"])
+        HttpTriggerProperties props = new HttpTriggerProperties(true, "  ", ["alias": "pipe"], null)
 
         then:
         props.basePath() == "/api/pipelines"
@@ -30,7 +30,7 @@ class HttpTriggerPropertiesSpec extends Specification {
 
     def "null allowed map is coerced to an empty map"() {
         when:
-        HttpTriggerProperties props = new HttpTriggerProperties(true, "/api/p", null)
+        HttpTriggerProperties props = new HttpTriggerProperties(true, "/api/p", null, null)
 
         then:
         props.allowed() == [:]
@@ -38,7 +38,7 @@ class HttpTriggerPropertiesSpec extends Specification {
 
     def "blank alias keys throw at construction (fail-fast on bad YAML)"() {
         when:
-        new HttpTriggerProperties(true, "/api/p", ["   ": "embabel-pipe"])
+        new HttpTriggerProperties(true, "/api/p", ["   ": "embabel-pipe"], null)
 
         then:
         IllegalArgumentException ex = thrown()
@@ -47,7 +47,7 @@ class HttpTriggerPropertiesSpec extends Specification {
 
     def "blank pipeline id values throw at construction"() {
         when:
-        new HttpTriggerProperties(true, "/api/p", ["ticket-scoring": ""])
+        new HttpTriggerProperties(true, "/api/p", ["ticket-scoring": ""], null)
 
         then:
         IllegalArgumentException ex = thrown()
@@ -62,7 +62,7 @@ class HttpTriggerPropertiesSpec extends Specification {
         src.put("refund-review", "refund-pipe")
 
         when:
-        HttpTriggerProperties props = new HttpTriggerProperties(true, "/api/p", src)
+        HttpTriggerProperties props = new HttpTriggerProperties(true, "/api/p", src, null)
 
         then: "the alias-to-pipelineId entries round-trip through accessor"
         props.allowed().size() == 2

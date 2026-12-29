@@ -158,47 +158,58 @@ class PipelineMcpToolProviderSpec extends Specification {
         r.isError()
     }
 
-    def "pipeline_trigger with mismatched tenantId is rejected (SEV-003)"() {
+    def "trigger schemas no longer offer a tenantId argument (SEV-002)"() {
+        when:
+        def triggerTools = provider.getTools().findAll { it.name().startsWith("pipeline_trigger") }
+
+        then:
+        triggerTools*.name().sort() == ["pipeline_trigger", "pipeline_trigger_sync"]
+        triggerTools.every { !it.inputSchema().contains("tenantId") }
+    }
+
+    def "pipeline_trigger ignores a mismatched tenantId and runs as the caller's tenant (SEV-002)"() {
         given:
         def callerTenant = new io.jaiclaw.core.tenant.DefaultTenantContext("tenant-A", "A")
+        def handle = new PipelineExecutionHandle("exec-1", "p1", Instant.now())
 
         when:
         McpToolResult r = provider.execute("pipeline_trigger",
                 [pipelineId: "p1", tenantId: "tenant-B"], callerTenant)
 
         then:
-        r.isError()
-        r.content().contains("cross-tenant access denied")
-        0 * gateway.trigger(_, _, _)
-        0 * gateway.trigger(_, _, _, _)
+        1 * gateway.trigger("p1", "", "tenant-A") >> handle
+        0 * gateway.trigger("p1", "", "tenant-B")
+        !r.isError()
+        r.content().contains("exec-1")
     }
 
-    def "pipeline_trigger_sync with mismatched tenantId is rejected (SEV-003)"() {
+    def "pipeline_trigger_sync ignores a mismatched tenantId and runs as the caller's tenant (SEV-002)"() {
         given:
         def callerTenant = new io.jaiclaw.core.tenant.DefaultTenantContext("tenant-A", "A")
+        def result = io.jaiclaw.pipeline.gateway.PipelineExecutionResult.success(
+                new io.jaiclaw.pipeline.PipelineContext("p1", "exec-2", "tenant-A", null, 1, 1, null, null, [:], [:]),
+                Instant.now(), Instant.now(), Duration.ofMillis(5))
 
         when:
         McpToolResult r = provider.execute("pipeline_trigger_sync",
                 [pipelineId: "p1", tenantId: "tenant-B"], callerTenant)
 
         then:
-        r.isError()
-        r.content().contains("cross-tenant access denied")
-        0 * gateway.triggerAndAwait(_, _, _, _, _)
+        1 * gateway.triggerAndAwait("p1", "", "tenant-A", null, Duration.ofSeconds(30)) >> result
+        !r.isError()
     }
 
-    def "pipeline_trigger with matching tenantId is accepted"() {
+    def "pipeline_trigger with no caller tenant (single mode) ignores tenantId and submits without one"() {
         given:
-        def callerTenant = new io.jaiclaw.core.tenant.DefaultTenantContext("tenant-A", "A")
-        def handle = new PipelineExecutionHandle("exec-1", "p1", Instant.now())
-        gateway.trigger("p1", "", "tenant-A") >> handle
+        def handle = new PipelineExecutionHandle("exec-3", "p1", Instant.now())
 
         when:
         McpToolResult r = provider.execute("pipeline_trigger",
-                [pipelineId: "p1", tenantId: "tenant-A"], callerTenant)
+                [pipelineId: "p1", tenantId: "tenant-B"], null)
 
         then:
+        1 * gateway.trigger("p1", "") >> handle
+        0 * gateway.trigger("p1", "", _)
         !r.isError()
-        r.content().contains("exec-1")
     }
 }

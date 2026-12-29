@@ -101,6 +101,27 @@ The trigger form calls the same `POST /api/pipelines/trigger`
 endpoint any other client would — subject to its authn/z chain +
 the `jaiclaw.pipeline.http-trigger.allowed` alias map.
 
+In multi-tenant mode that endpoint runs the pipeline as the
+**authenticated principal's tenant** (1.5.0, SEV-001). An
+`X-Tenant-Id` header or body `tenantId` that names a different
+tenant is refused with `403 {"error":"Forbidden"}` unless the
+principal holds the authority in
+`jaiclaw.pipeline.http-trigger.tenant-override-role` (bare value or
+its `ROLE_`-prefixed form match). The default is blank, so nobody
+may override. A multi-tenant request with no tenant at all is also
+403. Single-tenant deployments are unchanged.
+
+```yaml
+jaiclaw:
+  pipeline:
+    http-trigger:
+      tenant-override-role: PIPELINE_OPERATOR   # default "" = no overrides
+```
+
+The agent tools (`pipeline_trigger`) and the `/mcp/pipeline` tools
+take no `tenantId` argument: they run as the calling session's or
+MCP principal's tenant, and ignore a `tenantId` sent anyway.
+
 ### Coexisting with an OIDC / browser-login surface
 
 Apps that use `jaiclaw-security` in `mode=api-key` and also want a

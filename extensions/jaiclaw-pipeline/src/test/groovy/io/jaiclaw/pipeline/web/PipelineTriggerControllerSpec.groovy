@@ -30,8 +30,9 @@ class PipelineTriggerControllerSpec extends Specification {
         getIfAvailable() >> tracker
     }
 
-    private PipelineTriggerController controller(Map<String, String> allowed = ["ticket-scoring": "embabel-pipe"]) {
-        HttpTriggerProperties http = new HttpTriggerProperties(true, "/api/pipelines", allowed)
+    private PipelineTriggerController controller(Map<String, String> allowed = ["ticket-scoring": "embabel-pipe"],
+                                                 String overrideRole = "") {
+        HttpTriggerProperties http = new HttpTriggerProperties(true, "/api/pipelines", allowed, overrideRole)
         PipelineProperties props = Mock {
             httpTrigger() >> http
         }
@@ -111,7 +112,7 @@ class PipelineTriggerControllerSpec extends Specification {
         (response.body as PipelineTriggerController.ErrorBody).error() == "Pipeline misconfigured for alias: ticket-scoring"
     }
 
-    def "header tenant/correlation values win over body when both are supplied"() {
+    def "single-tenant mode: header tenant/correlation values win over body when both are supplied"() {
         given:
         PipelineExecutionHandle handle = new PipelineExecutionHandle("e", "embabel-pipe", Instant.now())
         String observedTenant = null
@@ -132,7 +133,7 @@ class PipelineTriggerControllerSpec extends Specification {
         observedCorr == "header-corr"
     }
 
-    def "body tenant/correlation values are used when headers are absent"() {
+    def "single-tenant mode: body tenant/correlation values are used when headers are absent"() {
         given:
         PipelineExecutionHandle handle = new PipelineExecutionHandle("e", "embabel-pipe", Instant.now())
         String observedTenant = null
@@ -195,7 +196,7 @@ class PipelineTriggerControllerSpec extends Specification {
         ObjectProvider<PipelineExecutionTracker> noTrackerProvider = Mock {
             getIfAvailable() >> null
         }
-        HttpTriggerProperties http = new HttpTriggerProperties(true, "/api/pipelines", ["a": "p"])
+        HttpTriggerProperties http = new HttpTriggerProperties(true, "/api/pipelines", ["a": "p"], "")
         PipelineProperties props = Mock {
             httpTrigger() >> http
         }

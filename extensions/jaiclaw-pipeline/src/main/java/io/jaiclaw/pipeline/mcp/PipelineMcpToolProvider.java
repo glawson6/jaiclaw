@@ -3,8 +3,6 @@ package io.jaiclaw.pipeline.mcp;
 import io.jaiclaw.core.mcp.McpToolDefinition;
 import io.jaiclaw.core.mcp.McpToolProvider;
 import io.jaiclaw.core.mcp.McpToolResult;
-import io.jaiclaw.core.tenant.CrossTenantAccessException;
-import io.jaiclaw.core.tenant.TenantArgResolver;
 import io.jaiclaw.core.tenant.TenantContext;
 import io.jaiclaw.core.tenant.TenantContextHolder;
 import io.jaiclaw.pipeline.PipelineDefinition;
@@ -48,6 +46,12 @@ import java.util.Optional;
  * <p>All four honor the {@link TenantContext} passed by the MCP host — the
  * provider sets it on {@link TenantContextHolder} for the duration of the
  * call so the underlying {@link PipelineGateway} sees the correct tenant.
+ *
+ * <p><b>Tenant.</b> The trigger tools run as the tenant on that
+ * {@link TenantContext} — the authenticated MCP principal — and nothing
+ * else. They take no {@code tenantId} argument; one sent anyway is ignored
+ * and logged at DEBUG (SEV-002, 1.5.0). Before 1.5.0 a matching
+ * {@code tenantId} was accepted and a mismatching one rejected.
  */
 public class PipelineMcpToolProvider implements McpToolProvider {
 
@@ -133,9 +137,6 @@ public class PipelineMcpToolProvider implements McpToolProvider {
                     case "pipeline_render" -> handleRender(args);
                     default -> McpToolResult.error("Unknown tool: " + toolName);
                 };
-            } catch (CrossTenantAccessException e) {
-                log.warn("MCP tool '{}' rejected: {}", toolName, e.getMessage());
-                return McpToolResult.error("cross-tenant access denied");
             } catch (Exception e) {
                 log.warn("MCP tool '{}' failed: {}", toolName, e.toString());
                 return McpToolResult.error("Tool '" + toolName + "' failed: " + e.getMessage());
@@ -170,7 +171,7 @@ public class PipelineMcpToolProvider implements McpToolProvider {
     private McpToolResult handleTrigger(Map<String, Object> args, TenantContext tenant) throws Exception {
         String pipelineId = requireString(args, "pipelineId");
         String input = optionalString(args, "input", "");
-        String tenantId = TenantArgResolver.resolveOrValidate(tenant, args, "tenantId", null);
+        String tenantId = callerTenant(tenant, args);
         String correlationId = optionalString(args, "correlationId", null);
 
         PipelineExecutionHandle handle;
@@ -192,7 +193,7 @@ public class PipelineMcpToolProvider implements McpToolProvider {
     private McpToolResult handleTriggerSync(Map<String, Object> args, TenantContext tenant) throws Exception {
         String pipelineId = requireString(args, "pipelineId");
         String input = optionalString(args, "input", "");
-        String tenantId = TenantArgResolver.resolveOrValidate(tenant, args, "tenantId", null);
+        String tenantId = callerTenant(tenant, args);
         String correlationId = optionalString(args, "correlationId", null);
         int timeoutSeconds = optionalInt(args, "timeoutSeconds", 30);
         if (timeoutSeconds <= 0) timeoutSeconds = 30;
@@ -232,6 +233,17 @@ public class PipelineMcpToolProvider implements McpToolProvider {
 
     // --- helpers ---
 
+    /**
+     * The tenant to run as: the MCP caller's own. A {@code tenantId} argument is
+     * not part of the schema and is never honoured.
+     */
+    private static String callerTenant(TenantContext tenant, Map<String, Object> args) {
+        if (args != null && args.get("tenantId") != null) {
+            log.debug("Pipeline MCP tool ignored a caller-supplied tenantId; running as the caller's tenant");
+        }
+        return tenant != null ? tenant.getTenantId() : null;
+    }
+
     private static String requireString(Map<String, Object> args, String key) {
         Object v = args == null ? null : args.get(key);
         if (v == null || v.toString().isBlank()) {
@@ -270,7 +282,6 @@ public class PipelineMcpToolProvider implements McpToolProvider {
               "properties": {
                 "pipelineId":    {"type": "string", "description": "Pipeline id to trigger."},
                 "input":         {"type": "string", "description": "Payload for the first stage; empty when omitted."},
-                "tenantId":      {"type": "string", "description": "Tenant to execute under (multi-tenant deployments)."},
                 "correlationId": {"type": "string", "description": "Optional distributed-tracing correlation id."}
               },
               "required": ["pipelineId"]
@@ -282,7 +293,6 @@ public class PipelineMcpToolProvider implements McpToolProvider {
               "properties": {
                 "pipelineId":     {"type": "string", "description": "Pipeline id to trigger."},
                 "input":          {"type": "string", "description": "Payload for the first stage; empty when omitted."},
-                "tenantId":       {"type": "string", "description": "Tenant to execute under (multi-tenant deployments)."},
                 "correlationId":  {"type": "string", "description": "Optional distributed-tracing correlation id."},
                 "timeoutSeconds": {"type": "integer", "description": "Wait up to this many seconds (default 30).", "minimum": 1}
               },

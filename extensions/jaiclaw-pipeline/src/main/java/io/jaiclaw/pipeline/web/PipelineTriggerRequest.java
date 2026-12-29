@@ -24,7 +24,12 @@ import java.util.Map;
  *                      both are supplied.
  * @param tenantId      optional tenant id for multi-tenant deployments. Header
  *                      {@code X-Tenant-Id} takes precedence when both are
- *                      supplied.
+ *                      supplied. Since 1.5.0 (SEV-001) this is a <em>request</em>,
+ *                      not a choice: the pipeline runs as the authenticated
+ *                      principal's tenant, and naming a different tenant is
+ *                      refused with 403 unless the principal holds
+ *                      {@code jaiclaw.pipeline.http-trigger.tenant-override-role}.
+ *                      Single-tenant mode passes it through unchecked, as before.
  * @param metadata      optional free-form caller-supplied tags (e.g.
  *                      {@code {"source":"telegram-bot","user":"alice"}}).
  *                      Accepted by the API for forward compatibility — the

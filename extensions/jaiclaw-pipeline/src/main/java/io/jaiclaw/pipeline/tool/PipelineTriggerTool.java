@@ -1,5 +1,8 @@
 package io.jaiclaw.pipeline.tool;
 
+import io.jaiclaw.core.tenant.TenantContext;
+import io.jaiclaw.core.tenant.TenantContextHolder;
+import io.jaiclaw.core.tenant.TenantGuard;
 import io.jaiclaw.core.tool.ToolContext;
 import io.jaiclaw.core.tool.ToolDefinition;
 import io.jaiclaw.core.tool.ToolProfile;
@@ -9,6 +12,8 @@ import io.jaiclaw.pipeline.gateway.PipelineExecutionResult;
 import io.jaiclaw.pipeline.gateway.PipelineGateway;
 import io.jaiclaw.tools.ToolCatalog;
 import io.jaiclaw.tools.builtin.AbstractBuiltinTool;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import tools.jackson.databind.ObjectMapper;
 
 import java.time.Duration;
@@ -29,10 +34,17 @@ import java.util.Set;
  *       (including per-stage outputs + status).</li>
  * </ul>
  *
- * <p>Tenant context is inherited from the current
- * {@link ToolContext#agentId()} when not overridden explicitly.
+ * <p><b>Tenant.</b> The pipeline always runs as the tenant of the agent
+ * session that called the tool — read from {@link TenantGuard} (or the
+ * thread's {@link TenantContextHolder} when no guard is wired). The tool
+ * takes no {@code tenantId} argument: the model is not a trusted principal,
+ * and before 1.5.0 a prompt-injected {@code tenantId} ran the pipeline as
+ * another tenant (SEV-002). A {@code tenantId} the model sends anyway is
+ * ignored and logged at DEBUG.
  */
 public class PipelineTriggerTool extends AbstractBuiltinTool {
+
+    private static final Logger log = LoggerFactory.getLogger(PipelineTriggerTool.class);
 
     private static final ObjectMapper JSON = new ObjectMapper();
 
@@ -48,10 +60,6 @@ public class PipelineTriggerTool extends AbstractBuiltinTool {
                   "type": "string",
                   "description": "Payload handed to the pipeline's first stage (referenced as {{input}} in stage templates). Empty string when omitted."
                 },
-                "tenantId": {
-                  "type": "string",
-                  "description": "Tenant to execute under. Omit in single-tenant deployments."
-                },
                 "correlationId": {
                   "type": "string",
                   "description": "Optional distributed-tracing correlation id threaded through the pipeline context."
@@ -66,20 +74,33 @@ public class PipelineTriggerTool extends AbstractBuiltinTool {
             }""";
 
     private final PipelineGateway gateway;
+    private final TenantGuard tenantGuard;
 
     public PipelineTriggerTool(PipelineGateway gateway) {
+        this(gateway, null);
+    }
+
+    /**
+     * @param tenantGuard resolves the session tenant; may be null, in which case the
+     *                    thread's {@link TenantContextHolder} is read directly
+     */
+    public PipelineTriggerTool(PipelineGateway gateway, TenantGuard tenantGuard) {
         super(new ToolDefinition(
                 "pipeline_trigger",
                 "Trigger a JaiClaw pipeline. Returns a handle immediately (fire-and-forget) or the completed execution result when awaitSeconds > 0.",
                 ToolCatalog.SECTION_CUSTOM, INPUT_SCHEMA, Set.of(ToolProfile.FULL)));
         this.gateway = gateway;
+        this.tenantGuard = tenantGuard;
     }
 
     @Override
     protected ToolResult doExecute(Map<String, Object> params, ToolContext ctx) throws Exception {
         String pipelineId = requireParam(params, "pipelineId");
         String input = optionalParam(params, "input", "");
-        String tenantId = optionalParam(params, "tenantId", null);
+        if (params.get("tenantId") != null) {
+            log.debug("pipeline_trigger ignored a model-supplied tenantId; running as the session tenant");
+        }
+        String tenantId = sessionTenant();
         String correlationId = optionalParam(params, "correlationId", null);
         int awaitSeconds = parseIntOrDefault(params.get("awaitSeconds"), 0);
 
@@ -103,6 +124,18 @@ public class PipelineTriggerTool extends AbstractBuiltinTool {
         body.put("submittedAt", handle.submittedAt().toString());
         body.put("status", "SUBMITTED");
         return new ToolResult.Success(JSON.writeValueAsString(body));
+    }
+
+    /**
+     * The calling session's tenant. In multi-tenant mode a missing context is an
+     * error (surfaced as a tool error), never a silent fallback to another tenant.
+     */
+    private String sessionTenant() {
+        if (tenantGuard != null) {
+            return tenantGuard.requireTenantIfMulti();
+        }
+        TenantContext ctx = TenantContextHolder.get();
+        return ctx != null ? ctx.getTenantId() : null;
     }
 
     private static int parseIntOrDefault(Object value, int defaultValue) {

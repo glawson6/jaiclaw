@@ -1,5 +1,7 @@
 package io.jaiclaw.pipeline.web;
 
+import io.jaiclaw.core.tenant.AuthenticatedTenantSupplier;
+import io.jaiclaw.core.tenant.TenantGuard;
 import io.jaiclaw.pipeline.PipelineProperties;
 import io.jaiclaw.pipeline.gateway.PipelineGateway;
 import io.jaiclaw.pipeline.render.PipelineRenderService;
@@ -34,11 +36,24 @@ public class PipelineWebConfiguration {
             PipelineGateway gateway,
             PipelineProperties properties,
             ObjectProvider<PipelineExecutionTracker> trackerProvider,
-            ObjectProvider<io.jaiclaw.core.ops.EmergencyStop> emergencyStopProvider) {
+            ObjectProvider<io.jaiclaw.core.ops.EmergencyStop> emergencyStopProvider,
+            ObjectProvider<TenantGuard> tenantGuardProvider,
+            ObjectProvider<AuthenticatedTenantSupplier> authenticatedTenantSupplierProvider) {
         PipelineTriggerController controller =
                 new PipelineTriggerController(gateway, properties, trackerProvider);
         // Optional: return 503 while the operator has paused the deployment.
         controller.setEmergencyStop(emergencyStopProvider.getIfAvailable());
+        // SEV-001: run as the authenticated tenant; a caller-named foreign tenant
+        // needs jaiclaw.pipeline.http-trigger.tenant-override-role.
+        PipelineProperties.HttpTriggerProperties httpTrigger = properties.httpTrigger() != null
+                ? properties.httpTrigger()
+                : PipelineProperties.HttpTriggerProperties.DEFAULT;
+        controller.setTenantPolicy(PipelineTriggerTenantPolicy.builder()
+                .tenantGuard(tenantGuardProvider.getIfAvailable())
+                .authenticatedTenantSupplier(authenticatedTenantSupplierProvider.getIfAvailable())
+                .callerAuthorities(CallerAuthorities.detect())
+                .tenantOverrideRole(httpTrigger.tenantOverrideRole())
+                .build());
         return controller;
     }
 

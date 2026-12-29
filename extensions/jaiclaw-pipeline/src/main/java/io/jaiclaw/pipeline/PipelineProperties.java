@@ -93,17 +93,25 @@ public record PipelineProperties(
      *                 honors HTTP trigger requests whose {@code pipeline}
      *                 field matches a key here. Default: {@link Map#of() empty}
      *                 (no pipelines callable via HTTP — safe-by-default).
+     * @param tenantOverrideRole authority that may run a pipeline as a tenant other
+     *                 than the caller's own, by naming it in {@code X-Tenant-Id} or
+     *                 the body's {@code tenantId}. Only consulted in multi-tenant
+     *                 mode. Matches the bare value or its {@code ROLE_}-prefixed
+     *                 form. Default: blank — nobody may override, and a request
+     *                 naming a foreign tenant gets 403 (SEV-001, 1.5.0).
      */
     public record HttpTriggerProperties(
             boolean enabled,
             String basePath,
-            Map<String, String> allowed
+            Map<String, String> allowed,
+            String tenantOverrideRole
     ) {
         public static final HttpTriggerProperties DEFAULT =
-                new HttpTriggerProperties(true, "/api/pipelines", Map.of());
+                new HttpTriggerProperties(true, "/api/pipelines", Map.of(), "");
 
         public HttpTriggerProperties {
             if (basePath == null || basePath.isBlank()) basePath = "/api/pipelines";
+            tenantOverrideRole = tenantOverrideRole == null ? "" : tenantOverrideRole.trim();
             // Note: we intentionally do NOT defensively copy `allowed` here.
             // Spring Boot's @ConfigurationProperties record-binding builds the
             // map incrementally as properties arrive; wrapping it in an

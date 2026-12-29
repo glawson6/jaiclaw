@@ -1,5 +1,6 @@
 package io.jaiclaw.pipeline.tool;
 
+import io.jaiclaw.core.tenant.TenantGuard;
 import io.jaiclaw.core.tool.ToolCallback;
 import io.jaiclaw.pipeline.PipelineRegistry;
 import io.jaiclaw.pipeline.gateway.PipelineGateway;
@@ -24,6 +25,10 @@ import java.util.List;
  * {@code pipeline_render} is omitted from the returned list (the
  * renderer is optional, wired only when the render subsystem is on the
  * classpath).
+ *
+ * <p>{@code tenantGuard} may be {@code null}; {@code pipeline_trigger} then reads
+ * the session tenant from the thread's tenant context. It never takes a tenant
+ * from the model (SEV-002).
  */
 public final class PipelineTools {
 
@@ -34,16 +39,25 @@ public final class PipelineTools {
             PipelineRegistry registry,
             PipelineExecutionTracker tracker,
             PipelineRenderService renderService) {
+        return all(gateway, registry, tracker, renderService, null);
+    }
+
+    public static List<ToolCallback> all(
+            PipelineGateway gateway,
+            PipelineRegistry registry,
+            PipelineExecutionTracker tracker,
+            PipelineRenderService renderService,
+            TenantGuard tenantGuard) {
         if (renderService == null) {
             return List.of(
                     new PipelineListTool(registry),
-                    new PipelineTriggerTool(gateway),
+                    new PipelineTriggerTool(gateway, tenantGuard),
                     new PipelineStatusTool(tracker)
             );
         }
         return List.of(
                 new PipelineListTool(registry),
-                new PipelineTriggerTool(gateway),
+                new PipelineTriggerTool(gateway, tenantGuard),
                 new PipelineStatusTool(tracker),
                 new PipelineRenderTool(renderService)
         );
@@ -55,6 +69,16 @@ public final class PipelineTools {
             PipelineRegistry registry,
             PipelineExecutionTracker tracker,
             PipelineRenderService renderService) {
-        all(gateway, registry, tracker, renderService).forEach(toolRegistry::register);
+        registerAll(toolRegistry, gateway, registry, tracker, renderService, null);
+    }
+
+    public static void registerAll(
+            ToolRegistry toolRegistry,
+            PipelineGateway gateway,
+            PipelineRegistry registry,
+            PipelineExecutionTracker tracker,
+            PipelineRenderService renderService,
+            TenantGuard tenantGuard) {
+        all(gateway, registry, tracker, renderService, tenantGuard).forEach(toolRegistry::register);
     }
 }

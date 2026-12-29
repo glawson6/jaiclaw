@@ -336,10 +336,13 @@ public class PipelineAutoConfiguration {
             PipelineGateway gateway,
             PipelineRegistry registry,
             PipelineExecutionTracker tracker,
-            ObjectProvider<io.jaiclaw.pipeline.render.PipelineRenderService> renderProvider) {
+            ObjectProvider<io.jaiclaw.pipeline.render.PipelineRenderService> renderProvider,
+            ObjectProvider<io.jaiclaw.core.tenant.TenantGuard> tenantGuardProvider) {
         io.jaiclaw.pipeline.render.PipelineRenderService renderService = renderProvider.getIfAvailable();
+        // SEV-002: pipeline_trigger takes its tenant from the session, never from the model.
         io.jaiclaw.pipeline.tool.PipelineTools.registerAll(
-                toolRegistry, gateway, registry, tracker, renderService);
+                toolRegistry, gateway, registry, tracker, renderService,
+                tenantGuardProvider.getIfAvailable());
         String toolList = renderService == null
                 ? "pipeline_list, pipeline_trigger, pipeline_status"
                 : "pipeline_list, pipeline_trigger, pipeline_status, pipeline_render";
