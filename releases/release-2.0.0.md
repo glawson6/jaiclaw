@@ -2,6 +2,10 @@
 
 **Release date:** 2026-12-30
 
+> **Where to get it:** TapTech Nexus now. Maven Central is pending: Central blocked the upload
+> because the `io.jaiclaw` namespace is over its monthly file-count limit. The same tag is
+> published there once Sonatype raises the limit.
+
 2.0.0 is a major release. It makes JaiClaw secure by default and removes several
 public constructors, which semver puts in a major version. Read
 [`docs/MIGRATION-2.0.md`](../docs/MIGRATION-2.0.md) before upgrading.
