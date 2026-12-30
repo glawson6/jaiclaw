@@ -459,6 +459,27 @@ jaiclaw:
 Sessions are clamped to the `WEBHOOK_SAFE` tool profile regardless of
 configuration. See [`WEBHOOK-CHANNEL.md`](./WEBHOOK-CHANNEL.md).
 
+## Error replies — `jaiclaw.agent.agents.<name>.error-messages`
+
+When a run fails, the user gets one plain sentence, never the exception or the provider's error
+body. The sentence depends on the failure: `provider-error` when the model provider failed
+(authentication, quota, rate limit, outage, transport), `general-error` for anything else. Both
+are configurable per agent, and per tenant through the tenant's `error-messages`, which wins:
+
+```yaml
+jaiclaw:
+  agent:
+    agents:
+      default:
+        error-messages:
+          provider-error: "The assistant is unavailable right now. Please try again later."
+          general-error: "Something went wrong. Please try again."
+```
+
+The reply carries `metadata.error` (`"provider"` / `"general"`); `/api/chat` returns it as the
+`error` field and WebSocket `response` frames as `"error"`. The full error, with its stack trace,
+is logged at ERROR.
+
 ## Retention (1.2.0 follow-up)
 
 Two stores grew without bound before 1.2.0. Both fixes default to **disabled**,

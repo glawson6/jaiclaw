@@ -58,7 +58,8 @@ public class GatewayController {
                     request.peerId() != null ? request.peerId() : "user",
                     request.content());
 
-            return ResponseEntity.ok(new ChatResponse(response.id(), response.content()));
+            return ResponseEntity.ok(new ChatResponse(response.id(), response.content(),
+                    io.jaiclaw.agent.AgentRuntime.failureOf(response).orElse(null)));
         } finally {
             TenantContextHolder.clear();
         }
@@ -127,8 +128,23 @@ public class GatewayController {
         }
 }
 
+    /**
+     * Reply to {@code POST /api/chat}.
+     *
+     * @param id      message id
+     * @param content the agent's answer, or on failure the configured plain sentence
+     *                (never an exception or provider message)
+     * @param error   null when the run succeeded; {@code "provider"} or {@code "general"} when it
+     *                failed — the way to tell a failure from an answer (the status stays 200)
+     */
     public record ChatResponse(
             String id,
-            String content
-    ) {}
+            String content,
+            String error
+    ) {
+        /** A successful reply. */
+        public ChatResponse(String id, String content) {
+            this(id, content, null);
+        }
+    }
 }

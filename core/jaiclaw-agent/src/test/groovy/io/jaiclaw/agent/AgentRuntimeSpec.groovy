@@ -356,4 +356,112 @@ class AgentRuntimeSpec extends Specification {
                 [new MediaAttachment("image/png", new byte[]{1}, null)]))
         !AgentRuntime.isReplayable(new io.jaiclaw.core.model.SystemMessage("5", null))
     }
+
+    // --- failed runs (docs/issues/agent-error-reply-leaks-provider-message.md) ---
+
+    private ChatModel failingModel(Throwable failure) {
+        ChatModel model = Mock() {
+            getOptions() >> org.springframework.ai.chat.prompt.ChatOptions.builder().build()
+            call(_ as Prompt) >> { throw failure }
+        }
+        model
+    }
+
+    private static ch.qos.logback.core.read.ListAppender<ch.qos.logback.classic.spi.ILoggingEvent> captureRuntimeLog() {
+        ch.qos.logback.classic.Logger logger =
+                (ch.qos.logback.classic.Logger) org.slf4j.LoggerFactory.getLogger(AgentRuntime)
+        def appender = new ch.qos.logback.core.read.ListAppender<ch.qos.logback.classic.spi.ILoggingEvent>()
+        appender.start()
+        logger.addAppender(appender)
+        appender
+    }
+
+    def "a provider failure replies with the configured sentence and a provider marker, never the provider's text"() {
+        given:
+        def failure = new org.springframework.ai.retry.NonTransientAiException(
+                '401 {"error":{"message":"invalid x-api-key sk-ant-XXXX","request_id":"req_123"}}')
+        def runtime = runtimeOver(failingModel(failure))
+        def appender = captureRuntimeLog()
+
+        when:
+        def reply = runtime.run("hello", ctx()).join()
+
+        then:
+        reply.content() == io.jaiclaw.config.ErrorMessages.DEFAULT.providerError()
+        reply.modelId() == "error"
+        reply.metadata() == [error: "provider"]
+        AgentRuntime.failureOf(reply) == Optional.of("provider")
+
+        and: "the operator still gets the provider's error, at ERROR with the throwable"
+        def logged = appender.list.find { it.level == ch.qos.logback.classic.Level.ERROR }
+        logged != null
+        logged.throwableProxy != null
+        logged.throwableProxy.message.contains("req_123")
+
+        cleanup:
+        ((ch.qos.logback.classic.Logger) org.slf4j.LoggerFactory.getLogger(AgentRuntime)).detachAppender(appender)
+    }
+
+    def "any other failure replies with the general sentence and a general marker"() {
+        given:
+        def runtime = runtimeOver(failingModel(new IllegalStateException("internal detail: /etc/secret")))
+
+        when:
+        def reply = runtime.run("hello", ctx()).join()
+
+        then:
+        reply.content() == io.jaiclaw.config.ErrorMessages.DEFAULT.generalError()
+        reply.metadata() == [error: "general"]
+    }
+
+    def "the agent's configured error messages are used on the singleton path"() {
+        given:
+        def runtime = AgentRuntime.builder()
+                .sessionManager(sessionManager)
+                .chatClientBuilder(ChatClient.builder(failingModel(new org.springframework.ai.retry.NonTransientAiException("401"))))
+                .toolRegistry(toolRegistry)
+                .skills(skills)
+                .errorMessages(io.jaiclaw.config.ErrorMessages.builder()
+                        .providerError("The assistant is unavailable right now.").build())
+                .build()
+
+        when:
+        def reply = runtime.run("hello", ctx()).join()
+
+        then:
+        reply.content() == "The assistant is unavailable right now."
+        reply.metadata() == [error: "provider"]
+    }
+
+    def "a tenant's error messages override the agent's"() {
+        given:
+        def runtime = AgentRuntime.builder()
+                .sessionManager(sessionManager).chatClientBuilder(chatClientBuilder)
+                .toolRegistry(toolRegistry).skills(skills)
+                .errorMessages(io.jaiclaw.config.ErrorMessages.builder().providerError("agent sentence").build())
+                .build()
+        def tenantConfig = io.jaiclaw.config.TenantAgentConfig.builder()
+                .tenantId("acme")
+                .errorMessages(io.jaiclaw.config.ErrorMessages.builder().providerError("tenant sentence").build())
+                .build()
+        def context = AgentRuntimeContext.builder()
+                .agentId("default").sessionKey("test-session")
+                .session(sessionManager.get("test-session").get())
+                .identity(AgentIdentity.DEFAULT)
+                .tenantConfig(tenantConfig)
+                .build()
+
+        when:
+        def reply = runtime.failureReply(new org.springframework.ai.retry.NonTransientAiException("401"), context)
+
+        then:
+        reply.content() == "tenant sentence"
+        reply.metadata() == [error: "provider"]
+    }
+
+    def "a successful reply carries no failure marker"() {
+        expect:
+        AgentRuntime.failureOf(new io.jaiclaw.core.model.AssistantMessage("1", "hi", "model")).isEmpty()
+        AgentRuntime.failureOf(null).isEmpty()
+    }
 }

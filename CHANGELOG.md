@@ -138,6 +138,16 @@ MCP client hardening (`jaiclaw-mcp-client`, `jaiclaw-gateway`, `jaiclaw-config`)
 
 ### Fixed
 
+- **A failed agent run no longer shows the provider's error to users.** `AgentRuntime` replied
+  `"I encountered an error: " + e.getMessage()`, so a provider's error body, request id and
+  sometimes a key hint reached every channel (`/api/chat`, Telegram, Slack, the WebSocket). It
+  now replies with the configured `error-messages.provider-error` (model provider failures, decided
+  by exception type) or `general-error`, logs the throwable at ERROR, and marks the reply
+  `metadata.error = "provider" | "general"`. `/api/chat` gains an `error` field (null on success;
+  status stays 200) and WebSocket `response` frames carry `"error"`; the WebSocket error frame no
+  longer echoes the exception message. Per-agent and per-tenant `error-messages` overrides now
+  take effect — they were configured but never used.
+
 - **An empty user message no longer breaks the session.** `AgentRuntime.run()` and
   `runStreaming()` used to store a null or blank message in the session before calling
   the model. The model call failed, and every later turn then failed while replaying

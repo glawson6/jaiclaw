@@ -274,6 +274,10 @@ public class JaiClawAgentAutoConfiguration {
         // from each turn until the session discovers them.
         runtime.setSessionToolDiscoveries(toolDiscoveriesProvider.getIfAvailable());
 
+        // The default agent's error-messages are what a failed run shows the user when the
+        // run has no tenant config; a tenant's own error-messages win on the tenant path.
+        runtime.setErrorMessages(agentConfig.errorMessages());
+
         Set<String> toolNames = toolRegistry.toolNames();
         log.info("AgentRuntime initialized — {} tools available: {}", toolNames.size(), toolNames);
         if (!skills.isEmpty()) {

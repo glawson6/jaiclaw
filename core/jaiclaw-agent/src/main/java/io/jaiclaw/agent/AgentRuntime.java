@@ -76,6 +76,18 @@ public class AgentRuntime {
      * Null when Tool Search is disabled, which is the default.
      */
     private io.jaiclaw.tools.search.SessionToolDiscoveries sessionToolDiscoveries;
+
+    /**
+     * {@code AssistantMessage.metadata} key set on the reply of a failed run; its value is
+     * {@link AgentFailureKind#wireValue()} ({@code "provider"} or {@code "general"}).
+     */
+    public static final String ERROR_METADATA_KEY = "error";
+
+    /**
+     * User-facing sentences for failed runs on the singleton (non-tenant) path; a tenant's
+     * own {@code error-messages} win when the run has a tenant config.
+     */
+    private io.jaiclaw.config.ErrorMessages errorMessages = io.jaiclaw.config.ErrorMessages.DEFAULT;
     private static final Executor AGENT_EXECUTOR = Executors.newCachedThreadPool(r -> {
         Thread t = new Thread(r, "agent-worker");
         t.setDaemon(true);
@@ -293,12 +305,7 @@ public class AgentRuntime {
             try {
                 return executeSync(safeInput, safeMedia, context);
             } catch (Exception e) {
-                log.error("Agent execution failed for session {}", context.sessionKey(), e);
-                return new AssistantMessage(
-                        UUID.randomUUID().toString(),
-                        "I encountered an error: " + e.getMessage(),
-                        "error"
-                );
+                return failureReply(e, context);
             }
         }), AGENT_EXECUTOR);
 
@@ -808,6 +815,49 @@ public class AgentRuntime {
         this.sessionToolDiscoveries = discoveries;
     }
 
+    /**
+     * User-facing sentences for failed runs when the run has no tenant config — normally the
+     * default agent's {@code jaiclaw.agent.agents.<id>.error-messages}. Null resets to
+     * {@link io.jaiclaw.config.ErrorMessages#DEFAULT}.
+     */
+    public void setErrorMessages(io.jaiclaw.config.ErrorMessages errorMessages) {
+        this.errorMessages = errorMessages != null ? errorMessages : io.jaiclaw.config.ErrorMessages.DEFAULT;
+    }
+
+    /**
+     * The failure kind of a reply produced by a failed run, or empty for an ordinary answer.
+     * Reads {@link #ERROR_METADATA_KEY}; never the text.
+     */
+    public static Optional<String> failureOf(AssistantMessage message) {
+        if (message == null || message.metadata() == null) {
+            return Optional.empty();
+        }
+        Object kind = message.metadata().get(ERROR_METADATA_KEY);
+        return kind instanceof String value && !value.isBlank() ? Optional.of(value) : Optional.empty();
+    }
+
+    /**
+     * The reply for a run that threw: the configured sentence for the failure kind, never the
+     * exception message (which can carry a provider's error body, request id or key hint). The
+     * throwable is logged at ERROR for the operator.
+     */
+    AssistantMessage failureReply(Throwable failure, AgentRuntimeContext context) {
+        AgentFailureKind kind = AgentFailureKind.classify(failure);
+        log.error("Agent execution failed for session {} ({} error)",
+                context != null ? context.sessionKey() : null, kind.wireValue(), failure);
+        io.jaiclaw.config.ErrorMessages messages =
+                context != null && context.tenantConfig() != null && context.tenantConfig().errorMessages() != null
+                        ? context.tenantConfig().errorMessages()
+                        : errorMessages;
+        return AssistantMessage.builder()
+                .id(UUID.randomUUID().toString())
+                .timestamp(java.time.Instant.now())
+                .content(kind.userMessage(messages))
+                .modelId("error")
+                .metadata(Map.of(ERROR_METADATA_KEY, kind.wireValue()))
+                .build();
+    }
+
     private ToolContext buildToolContext(AgentRuntimeContext context) {
         return new ToolContext(
                 context.agentId(),
@@ -954,6 +1004,7 @@ public class AgentRuntime {
         private TenantGuard tenantGuard;
         private AgentProperties.ToolPolicyConfig defaultToolPolicy;
         private CompositeToolProfileRegistry compositeProfileRegistry;
+        private io.jaiclaw.config.ErrorMessages errorMessages;
 
         public Builder sessionManager(SessionManager sessionManager) { this.sessionManager = sessionManager; return this; }
         public Builder chatClientBuilder(ChatClient.Builder chatClientBuilder) { this.chatClientBuilder = chatClientBuilder; return this; }
@@ -971,12 +1022,15 @@ public class AgentRuntime {
         public Builder tenantGuard(TenantGuard tenantGuard) { this.tenantGuard = tenantGuard; return this; }
         public Builder defaultToolPolicy(AgentProperties.ToolPolicyConfig defaultToolPolicy) { this.defaultToolPolicy = defaultToolPolicy; return this; }
         public Builder compositeProfileRegistry(CompositeToolProfileRegistry compositeProfileRegistry) { this.compositeProfileRegistry = compositeProfileRegistry; return this; }
+        public Builder errorMessages(io.jaiclaw.config.ErrorMessages errorMessages) { this.errorMessages = errorMessages; return this; }
 
         public AgentRuntime build() {
-            return new AgentRuntime(sessionManager, chatClientBuilder, toolRegistry, skills,
+            AgentRuntime runtime = new AgentRuntime(sessionManager, chatClientBuilder, toolRegistry, skills,
                     chatModel, toolLoopConfig, compactor, hooks, memoryProvider,
                     approvalHandler, orchestrationPort, tenantRuntimeFactory, delegateRegistry, tenantGuard,
                     null, false, defaultToolPolicy, compositeProfileRegistry);
+            runtime.setErrorMessages(errorMessages);
+            return runtime;
         }
     }
 }

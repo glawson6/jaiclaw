@@ -75,6 +75,11 @@ curl -X POST http://localhost:8080/api/chat \
   -d '{"content": "hello"}'
 ```
 
+The reply is `{"id": "…", "content": "…", "error": null}`. If the run fails (for example the
+model key is wrong or the provider is down) the status is still 200, `content` is a plain
+sentence, and `error` is `"provider"` or `"general"`. Check `error`, not the text; the provider's
+own error is in the gateway log.
+
 ### Path 4 — Local Java
 
 ```bash

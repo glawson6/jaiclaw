@@ -97,10 +97,15 @@ public class WebSocketSessionHandler extends TextWebSocketHandler {
                     .thenAccept(response -> {
                         TenantContextHolder.set(new DefaultTenantContext(capturedTenantId, capturedTenantId));
                         try {
-                            sendJson(session, Map.of(
-                                    "type", "response",
-                                    "id", response.id(),
-                                    "content", response.content()));
+                            Map<String, String> frame = new java.util.LinkedHashMap<>();
+                            frame.put("type", "response");
+                            frame.put("id", response.id());
+                            frame.put("content", response.content());
+                            // A failed run's reply is a plain sentence; the marker lets a client
+                            // tell it from an answer without reading the text.
+                            io.jaiclaw.agent.AgentRuntime.failureOf(response)
+                                    .ifPresent(kind -> frame.put("error", kind));
+                            sendJson(session, frame);
                         } catch (IOException e) {
                             log.error("Failed to send WS response for session {}", sessionKey, e);
                         } finally {
@@ -110,9 +115,10 @@ public class WebSocketSessionHandler extends TextWebSocketHandler {
                     .exceptionally(ex -> {
                         TenantContextHolder.set(new DefaultTenantContext(capturedTenantId, capturedTenantId));
                         try {
+                            log.error("WebSocket processing failed for session {}", sessionKey, ex);
                             sendJson(session, Map.of(
                                     "type", "error",
-                                    "message", "Processing failed: " + ex.getMessage()));
+                                    "message", io.jaiclaw.config.ErrorMessages.DEFAULT.generalError()));
                         } catch (IOException e) {
                             log.error("Failed to send WS error for session {}", sessionKey, e);
                         } finally {
