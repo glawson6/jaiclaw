@@ -1,0 +1,130 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>JaiClaw · Module tiers</title>
+  <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Geist:wght@400;500;600&family=Geist+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    :root {
+      --color-paper:   #f5f5f5;
+      --color-ink:     #2d3142;
+      --color-muted:   #4f5d75;
+      --color-accent:  #bf4520;
+      --font-sans:     'Geist', system-ui, sans-serif;
+      --font-serif:    'Instrument Serif', serif;
+      --font-mono:     'Geist Mono', ui-monospace, monospace;
+    }
+    body {
+      font-family: var(--font-sans);
+      background: var(--color-paper);
+      color: var(--color-ink);
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 3rem 2rem;
+    }
+    .frame { max-width: 1280px; width: 100%; min-width: 0; }
+    .diagram-container { width: 100%; overflow-x: auto; }
+    .eyebrow {
+      font-family: var(--font-mono);
+      font-size: 0.66rem;
+      font-weight: 500;
+      letter-spacing: 0.18em;
+      text-transform: uppercase;
+      color: var(--color-muted);
+      margin-bottom: 0.5rem;
+    }
+    h1 {
+      font-family: var(--font-serif);
+      font-size: clamp(1.5rem, 2.4vw + 0.75rem, 2rem);
+      font-weight: 400;
+      letter-spacing: -0.02em;
+      line-height: 1.15;
+      color: var(--color-ink);
+      margin-bottom: 1.5rem;
+    }
+    svg { width: 100%; min-width: 1280px; display: block; }
+    @media print {
+      .diagram-container { overflow-x: visible; }
+      svg { min-width: 0; }
+    }
+  </style>
+</head>
+<body>
+  <div class="frame">
+    <p class="eyebrow">Layer stack · JaiClaw 1.4</p>
+    <h1>JaiClaw module tiers</h1>
+    <div class="diagram-container">
+      <svg viewBox="0 0 1280 720" xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="jaiclaw-module-tiers-title jaiclaw-module-tiers-desc">
+        <title id="jaiclaw-module-tiers-title">JaiClaw module tiers</title>
+        <desc id="jaiclaw-module-tiers-desc">Layer stack of JaiClaw's Maven reactor: core modules at the base, then channel adapters, extensions, the spring-boot-starter that wires them together, the per-feature starters, and the runnable apps and tools on top.</desc>
+        <defs>
+          <pattern id="dots" width="22" height="22" patternUnits="userSpaceOnUse">
+            <circle cx="1" cy="1" r="0.9" fill="rgba(45,49,66,0.10)"/>
+          </pattern>
+          <marker id="arrow" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polygon points="0 0, 8 3, 0 6" fill="#4f5d75"/></marker>
+          <marker id="arrow-accent" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polygon points="0 0, 8 3, 0 6" fill="#bf4520"/></marker>
+          <marker id="arrow-link" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polygon points="0 0, 8 3, 0 6" fill="#2e5aa8"/></marker>
+        </defs>
+        <rect width="100%" height="100%" fill="#f5f5f5"/>
+        <rect width="100%" height="100%" fill="url(#dots)" opacity="0.55"/>
+        <!-- Direction column (left margin) -->
+        <text x="60" y="108" fill="#4f5d75" font-size="8" font-family="'Geist Mono', monospace" letter-spacing="0.18em">CONSUMERS</text>
+        <line x1="96" y1="120" x2="96" y2="552" stroke="rgba(45,49,66,0.30)" stroke-width="1"/>
+        <polygon points="92,120 100,120 96,112" fill="#4f5d75"/>
+        <text x="60" y="572" fill="#4f5d75" font-size="8" font-family="'Geist Mono', monospace" letter-spacing="0.18em">FOUNDATION</text>
+        <line x1="160" y1="120" x2="1200" y2="120" stroke="rgba(45,49,66,0.12)" stroke-width="1"/>
+        <line x1="160" y1="552" x2="1200" y2="552" stroke="rgba(45,49,66,0.12)" stroke-width="1"/>
+        <!-- L6 — Apps & tools -->
+        <rect x="160" y="120" width="1040" height="72" fill="#ffffff"/>
+        <line x1="160" y1="192" x2="1200" y2="192" stroke="rgba(45,49,66,0.12)" stroke-width="1"/>
+        <text x="180" y="160" fill="#4f5d75" font-size="8" font-family="'Geist Mono', monospace" letter-spacing="0.14em">L6</text>
+        <text x="260" y="156" fill="#2d3142" font-size="16" font-weight="600" font-family="'Geist', sans-serif">Apps & tools</text>
+        <text x="260" y="174" fill="#4f5d75" font-size="9" font-family="'Geist Mono', monospace" letter-spacing="0.08em">13 modules</text>
+        <text x="1180" y="162" fill="#4f5d75" font-size="10" font-family="'Geist Mono', monospace" text-anchor="end" letter-spacing="0.08em">gateway-app · shell · cli · maven plugin · scaffolder</text>
+        <!-- L5 — Feature starters -->
+        <rect x="160" y="192" width="1040" height="72" fill="#f5f5f5"/>
+        <text x="180" y="232" fill="#4f5d75" font-size="8" font-family="'Geist Mono', monospace" letter-spacing="0.14em">L5</text>
+        <text x="260" y="228" fill="#2d3142" font-size="16" font-weight="600" font-family="'Geist', sans-serif">Feature starters</text>
+        <text x="260" y="246" fill="#4f5d75" font-size="9" font-family="'Geist Mono', monospace" letter-spacing="0.08em">30 modules</text>
+        <text x="1180" y="234" fill="#4f5d75" font-size="10" font-family="'Geist Mono', monospace" text-anchor="end" letter-spacing="0.08em">provider starters · gateway · pipeline · kanban · …</text>
+        <!-- L4 — jaiclaw-spring-boot-starter (FOCAL) -->
+        <rect x="160" y="264" width="1040" height="72" fill="rgba(191,69,32,0.08)"/>
+        <rect x="160" y="264" width="1040" height="72" fill="none" stroke="#bf4520" stroke-width="1"/>
+        <text x="180" y="304" fill="#bf4520" font-size="8" font-family="'Geist Mono', monospace" letter-spacing="0.14em" font-weight="600">L4</text>
+        <text x="260" y="300" fill="#2d3142" font-size="16" font-weight="600" font-family="'Geist', sans-serif">jaiclaw-spring-boot-starter</text>
+        <text x="260" y="318" fill="#4f5d75" font-size="9" font-family="'Geist Mono', monospace" letter-spacing="0.08em">1 module</text>
+        <text x="1180" y="306" fill="#bf4520" font-size="10" font-family="'Geist Mono', monospace" text-anchor="end" letter-spacing="0.08em">auto-config for core, 10 channels, 8 extensions</text>
+        <!-- L3 — Extensions -->
+        <rect x="160" y="336" width="1040" height="72" fill="#f5f5f5"/>
+        <line x1="160" y1="408" x2="1200" y2="408" stroke="rgba(45,49,66,0.12)" stroke-width="1"/>
+        <text x="180" y="376" fill="#4f5d75" font-size="8" font-family="'Geist Mono', monospace" letter-spacing="0.14em">L3</text>
+        <text x="260" y="372" fill="#2d3142" font-size="16" font-weight="600" font-family="'Geist', sans-serif">Extensions</text>
+        <text x="260" y="390" fill="#4f5d75" font-size="9" font-family="'Geist Mono', monospace" letter-spacing="0.08em">53 modules</text>
+        <text x="1180" y="378" fill="#4f5d75" font-size="10" font-family="'Geist Mono', monospace" text-anchor="end" letter-spacing="0.08em">pipeline · kanban · agentmind · compliance · identity</text>
+        <!-- L2 — Channels -->
+        <rect x="160" y="408" width="1040" height="72" fill="#ececec"/>
+        <line x1="160" y1="480" x2="1200" y2="480" stroke="rgba(45,49,66,0.12)" stroke-width="1"/>
+        <text x="180" y="448" fill="#4f5d75" font-size="8" font-family="'Geist Mono', monospace" letter-spacing="0.14em">L2</text>
+        <text x="260" y="444" fill="#2d3142" font-size="16" font-weight="600" font-family="'Geist', sans-serif">Channels</text>
+        <text x="260" y="462" fill="#4f5d75" font-size="9" font-family="'Geist Mono', monospace" letter-spacing="0.08em">12 modules</text>
+        <text x="1180" y="450" fill="#4f5d75" font-size="10" font-family="'Geist Mono', monospace" text-anchor="end" letter-spacing="0.08em">telegram · slack · discord · email · sms · …</text>
+        <!-- L1 — Core -->
+        <rect x="160" y="480" width="1040" height="72" fill="#ececec"/>
+        <text x="180" y="520" fill="#4f5d75" font-size="8" font-family="'Geist Mono', monospace" letter-spacing="0.14em">L1</text>
+        <text x="260" y="516" fill="#2d3142" font-size="16" font-weight="600" font-family="'Geist', sans-serif">Core</text>
+        <text x="260" y="534" fill="#4f5d75" font-size="9" font-family="'Geist Mono', monospace" letter-spacing="0.08em">12 modules</text>
+        <text x="1180" y="522" fill="#4f5d75" font-size="10" font-family="'Geist Mono', monospace" text-anchor="end" letter-spacing="0.08em">core · config · tools · agent · skills · security · gateway</text>
+        <!-- Caption -->
+        <text x="160" y="604" fill="#4f5d75" font-size="8" font-family="'Geist Mono', monospace" letter-spacing="0.18em">FOCAL LAYER</text>
+        <text x="272" y="604" fill="#4f5d75" font-size="9" font-family="'Geist', sans-serif" font-style="italic">The starter is where the reactor knots together: it compiles against core, the channel adapters and eight extensions.</text>
+        <text x="160" y="628" fill="#4f5d75" font-size="8" font-family="'Geist Mono', monospace" letter-spacing="0.18em">ALSO</text>
+        <text x="272" y="628" fill="#4f5d75" font-size="9" font-family="'Geist', sans-serif">jaiclaw-bom pins every published module for adopters; 43 jaiclaw-examples sit above L6 and consume the stack.</text>
+      </svg>
+    </div>
+  </div>
+</body>
+</html>
