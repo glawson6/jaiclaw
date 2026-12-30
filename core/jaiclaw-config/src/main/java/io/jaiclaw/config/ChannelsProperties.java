@@ -141,7 +141,8 @@ public record ChannelsProperties(
         }
 
         /** Source-compatible pre-{@code apiBaseUrl} constructor (uses {@link #DEFAULT_API_BASE_URL}). */
-        public TelegramProperties(boolean enabled, String botToken, String webhookUrl, String allowedUsers,
+        @SuppressWarnings("unused")
+        private TelegramProperties(boolean enabled, String botToken, String webhookUrl, String allowedUsers,
                                   int pollingTimeoutSeconds, boolean verifyWebhook, String webhookSecretToken,
                                   boolean maskBotToken, int rateLimit, String httpClient, String pollingStrategy) {
             this(enabled, botToken, webhookUrl, allowedUsers, pollingTimeoutSeconds, verifyWebhook,

@@ -94,22 +94,23 @@ public class SystemMonitorConfig {
 
             String prompt = buildPrompt(chatId);
 
-            CronJob cronJob = new CronJob(
-                    "system-health-report",
-                    "Daily System Health Report",
-                    "default",
-                    schedule,
-                    timezone,
-                    prompt,
-                    "telegram",
-                    chatId,
-                    true,
-                    null,
-                    null
-            );
+            CronJob cronJob = CronJob.builder()
+                    .id("system-health-report")
+                    .name("Daily System Health Report")
+                    .agentId("default")
+                    .schedule(schedule)
+                    .timezone(timezone)
+                    .prompt(prompt)
+                    .deliveryChannel("telegram")
+                    .deliveryTarget(chatId)
+                    .enabled(true)
+                    .build();
 
-            CronJobDefinition definition = new CronJobDefinition(
-                    cronJob, null, null, null, ToolProfile.MINIMAL, List.of());
+            CronJobDefinition definition = CronJobDefinition.builder()
+                    .cronJob(cronJob)
+                    .toolProfile(ToolProfile.MINIMAL)
+                    .skills(List.of())
+                    .build();
 
             cronJobManagerService.createJob(definition);
             log.info("Registered system-health-report cron job (schedule={}, tz={})", schedule, timezone);

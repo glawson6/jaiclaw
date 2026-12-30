@@ -200,6 +200,8 @@ Java SDK (2.75). If you pin either one yourself, pin both.
 | `MessagingMcpToolProvider` | constructed with `MessagingMcpToolProvider.builder()` |
 | `MessagingMcpProperties` | new components; use `MessagingMcpProperties.defaults()` |
 | `McpServerProperties.McpServerEntry` | seven-field constructor replaced by `McpServerEntry.of(...)` |
+| `CronJob` | the 11- and 12-argument convenience constructors are removed; use `CronJob.builder()` (the canonical constructor remains) |
+| `ChannelsProperties.TelegramProperties` | the 11-argument constructor is private; use the builder or the canonical constructor |
 
 ## 11. Webhook signature verification is on by default
 

@@ -115,22 +115,22 @@ public class H2CronJobDefinitionStore implements CronJobDefinitionStore {
     private static class CronJobDefinitionRowMapper implements RowMapper<CronJobDefinition> {
         @Override
         public CronJobDefinition mapRow(ResultSet rs, int rowNum) throws SQLException {
-            CronJob cronJob = new CronJob(
-                    rs.getString("id"),
-                    rs.getString("name"),
-                    rs.getString("agent_id"),
-                    rs.getString("schedule"),
-                    rs.getString("timezone"),
-                    rs.getString("prompt"),
-                    rs.getString("delivery_channel"),
-                    rs.getString("delivery_target"),
-                    rs.getBoolean("enabled"),
-                    toInstant(rs.getTimestamp("last_run_at")),
-                    toInstant(rs.getTimestamp("next_run_at")),
-                    rs.getString("tenant_id"),
-                    toInstant(rs.getTimestamp("run_at")),
-                    rs.getBoolean("remove_on_complete")
-            );
+            CronJob cronJob = CronJob.builder()
+                    .id(rs.getString("id"))
+                    .name(rs.getString("name"))
+                    .agentId(rs.getString("agent_id"))
+                    .schedule(rs.getString("schedule"))
+                    .timezone(rs.getString("timezone"))
+                    .prompt(rs.getString("prompt"))
+                    .deliveryChannel(rs.getString("delivery_channel"))
+                    .deliveryTarget(rs.getString("delivery_target"))
+                    .enabled(rs.getBoolean("enabled"))
+                    .lastRunAt(toInstant(rs.getTimestamp("last_run_at")))
+                    .nextRunAt(toInstant(rs.getTimestamp("next_run_at")))
+                    .tenantId(rs.getString("tenant_id"))
+                    .runAt(toInstant(rs.getTimestamp("run_at")))
+                    .removeOnComplete(rs.getBoolean("remove_on_complete"))
+                    .build();
 
             String skillsCsv = rs.getString("skills");
             List<String> skills = (skillsCsv == null || skillsCsv.isBlank())

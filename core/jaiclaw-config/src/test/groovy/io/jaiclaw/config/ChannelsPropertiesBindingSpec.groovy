@@ -59,7 +59,7 @@ class ChannelsPropertiesBindingSpec extends Specification {
 
     def "the pre-apiBaseUrl 11-arg constructor still compiles and defaults the base URL"() {
         when:
-        def t = new ChannelsProperties.TelegramProperties(true, "t", null, null, 0, false, null, false, 0, null, null)
+        def t = new ChannelsProperties.TelegramProperties(true, "t", null, null, 0, false, null, false, 0, null, null, null)
 
         then:
         t.apiBaseUrl() == "https://api.telegram.org"

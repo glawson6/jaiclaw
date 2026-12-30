@@ -79,9 +79,15 @@ public class CronJobCommands {
 
         CronJobManagerService service = requireService();
 
-        CronJob cronJob = new CronJob(
-                UUID.randomUUID().toString(), name, agentId, schedule, timezone,
-                prompt, null, null, enabled, null, null);
+        CronJob cronJob = CronJob.builder()
+                .id(UUID.randomUUID().toString())
+                .name(name)
+                .agentId(agentId)
+                .schedule(schedule)
+                .timezone(timezone)
+                .prompt(prompt)
+                .enabled(enabled)
+                .build();
         CronJobDefinition definition = new CronJobDefinition(cronJob);
 
         CronJobDefinition created = service.createJob(definition);

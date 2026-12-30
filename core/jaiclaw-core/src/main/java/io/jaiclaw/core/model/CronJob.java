@@ -37,22 +37,6 @@ public record CronJob(
         if (timezone == null) timezone = "UTC";
     }
 
-    /** Backward-compatible constructor without the one-shot fields. */
-    public CronJob(String id, String name, String agentId, String schedule, String timezone,
-                   String prompt, String deliveryChannel, String deliveryTarget,
-                   boolean enabled, Instant lastRunAt, Instant nextRunAt, String tenantId) {
-        this(id, name, agentId, schedule, timezone, prompt,
-                deliveryChannel, deliveryTarget, enabled, lastRunAt, nextRunAt, tenantId, null, false);
-    }
-
-    /** Backward-compatible constructor without tenantId and the one-shot fields. */
-    public CronJob(String id, String name, String agentId, String schedule, String timezone,
-                   String prompt, String deliveryChannel, String deliveryTarget,
-                   boolean enabled, Instant lastRunAt, Instant nextRunAt) {
-        this(id, name, agentId, schedule, timezone, prompt,
-                deliveryChannel, deliveryTarget, enabled, lastRunAt, nextRunAt, null, null, false);
-    }
-
     /** True when this job fires once at {@link #runAt()} rather than on a cron schedule. */
     public boolean oneShot() {
         return runAt != null;
