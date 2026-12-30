@@ -41,7 +41,8 @@ import java.util.Map;
 @ConditionalOnBean(AgentRuntime.class)
 @EnableConfigurationProperties({
         io.jaiclaw.gateway.GatewayProperties.class,
-        io.jaiclaw.gateway.admin.EstopAuthzProperties.class})
+        io.jaiclaw.gateway.admin.EstopAuthzProperties.class,
+        io.jaiclaw.gateway.webhook.sender.WebhookSenderProfileProperties.class})
 public class JaiClawGatewayAutoConfiguration {
 
     private static final org.slf4j.Logger log =
@@ -104,6 +105,23 @@ public class JaiClawGatewayAutoConfiguration {
         return new io.jaiclaw.gateway.mcp.TenantMcpServerRegistry(globalRegistry);
     }
 
+    /**
+     * Opt-in tool profile for verified, allow-listed webhook senders
+     * ({@code jaiclaw.gateway.webhook.verified-sender-tool-profiles}). Validates the
+     * configuration here, so a channel that is unregistered, cannot verify its
+     * senders, has verification off or has no allow-list fails startup. With
+     * nothing configured it never elevates.
+     */
+    @Bean
+    @ConditionalOnMissingBean
+    public io.jaiclaw.gateway.webhook.sender.VerifiedWebhookSenderProfiles verifiedWebhookSenderProfiles(
+            io.jaiclaw.gateway.webhook.sender.WebhookSenderProfileProperties properties,
+            ChannelRegistry channelRegistry,
+            ObjectProvider<io.jaiclaw.gateway.webhook.sender.WebhookSenderVerifier> verifiers) {
+        return io.jaiclaw.gateway.webhook.sender.VerifiedWebhookSenderProfiles.create(
+                properties, channelRegistry, verifiers.orderedStream().toList());
+    }
+
     @Bean
     @ConditionalOnMissingBean
     public io.jaiclaw.gateway.GatewayService gatewayService(
@@ -119,6 +137,7 @@ public class JaiClawGatewayAutoConfiguration {
             ObjectProvider<io.jaiclaw.gateway.channel.TenantChannelAdapterRegistry> tenantChannelRegistryProvider,
             ObjectProvider<io.jaiclaw.agent.ownership.ThreadOwnershipTracker> ownershipTrackerProvider,
             ObjectProvider<io.jaiclaw.core.ops.EmergencyStop> emergencyStopProvider,
+            ObjectProvider<io.jaiclaw.gateway.webhook.sender.VerifiedWebhookSenderProfiles> verifiedSenderProvider,
             org.springframework.core.env.Environment environment) {
         io.jaiclaw.gateway.GatewayService svc = new io.jaiclaw.gateway.GatewayService(
                 agentRuntime, sessionManager, channelRegistry,
@@ -129,6 +148,7 @@ public class JaiClawGatewayAutoConfiguration {
                 ownershipTrackerProvider.getIfAvailable());
         svc.setAutoVision(gatewayProperties.autoVision());
         svc.setEmergencyStop(emergencyStopProvider.getIfAvailable(), gatewayProperties.estopMessage());
+        svc.setVerifiedWebhookSenderProfiles(verifiedSenderProvider.getIfAvailable());
         // Read via Environment rather than JaiClawSecurityProperties so the gateway
         // auto-config keeps working when jaiclaw-security is absent. The default is
         // MINIMAL since 1.5.0 (FULL through 1.4.x) — keep it in step with

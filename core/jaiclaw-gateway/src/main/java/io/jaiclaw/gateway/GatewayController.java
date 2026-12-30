@@ -3,6 +3,8 @@ package io.jaiclaw.gateway;
 import io.jaiclaw.core.tenant.TenantContextHolder;
 import io.jaiclaw.core.tool.ToolProfile;
 import io.jaiclaw.core.tool.ToolProfileHolder;
+import io.jaiclaw.gateway.webhook.sender.InboundWebhook;
+import io.jaiclaw.gateway.webhook.sender.InboundWebhookContext;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.http.ResponseEntity;
@@ -79,10 +81,19 @@ public class GatewayController {
         // caller is unauthenticated. Clamp the session to WEBHOOK_SAFE for the
         // duration of the dispatch — without this the agent inherits the
         // deployment default, which in 1.2.0 is still FULL.
+        //
+        // The clamp is applied here, BEFORE the adapter runs. A verified,
+        // allow-listed sender may be raised above it (opt-in,
+        // jaiclaw.gateway.webhook.verified-sender-tool-profiles) — but only
+        // later, in GatewayService.onMessage, after the adapter has verified the
+        // request and accepted the sender. The InboundWebhookContext marker is
+        // what tells GatewayService the message came through this path.
         ToolProfile previous = ToolProfileHolder.get();
         ToolProfileHolder.set(ToolProfile.narrowest(previous, ToolProfile.WEBHOOK_SAFE));
         try {
-            return webhookDispatcher.dispatch(channelId, body, headers);
+            InboundWebhook inbound = new InboundWebhook(channelId, headers, body, previous);
+            return InboundWebhookContext.within(inbound,
+                    () -> webhookDispatcher.dispatch(channelId, body, headers));
         } finally {
             if (previous == null) {
                 ToolProfileHolder.clear();

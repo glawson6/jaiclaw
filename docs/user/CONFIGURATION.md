@@ -310,6 +310,24 @@ production.
 Full reference — including the rate-limit knobs and the six
 individual hardening flags — in [OPERATIONS.md § Security](OPERATIONS.md#security).
 
+### Webhook sender tool profiles — `jaiclaw.gateway.webhook`
+
+Every `POST /webhook/{channelId}` message runs at `WEBHOOK_SAFE`. A channel can raise that for
+messages that passed its signature verification **and** came from a sender on its non-empty
+allow-list (opt-in, 1.5.0; Telegram only today):
+
+```yaml
+jaiclaw:
+  gateway:
+    webhook:
+      verified-sender-tool-profiles:
+        telegram: MESSAGING                        # unset = WEBHOOK_SAFE for everyone
+      allow-privileged-verified-sender-profiles: false   # true is required for CODING / FULL
+```
+
+Startup fails for a channel that is not registered, has verification off, or has no allow-list.
+Details in [TELEGRAM-SETUP.md](TELEGRAM-SETUP.md#let-allow-listed-users-act-on-their-replies-webhook-mode-150).
+
 ## Gateway WebSocket
 
 The gateway registers a WebSocket handler at `/ws/session/{sessionKey}`

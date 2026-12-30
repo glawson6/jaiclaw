@@ -22,6 +22,13 @@ Upgrade guide: [`docs/MIGRATION-1.5.md`](docs/MIGRATION-1.5.md).
   profile now limits the tools offered to the model (it was carried but never
   applied, so the default, the JWT/OIDC role mapping and the webhook clamp had no
   effect). `default-tool-profile: FULL` restores the old behaviour with a WARN.
+- **Calendar and reminder tools are tagged with tool profiles.** They were built
+  `FULL`-only, so at the new `MINIMAL` default none was visible. `CalendarToolProfiles`
+  tags them by base name: read tools (`list_events`, `list_reminders`, `time_lookup`, …)
+  for `MINIMAL`, `WEBHOOK_SAFE`, `MESSAGING` and `CODING`; write tools (`create_event`,
+  `complete_task`, `snooze_reminder`, …) for `MESSAGING` and `CODING` only; unknown names
+  stay `FULL`-only. Applied in `AbstractCalendarTool`, so every calendar tool subclass is
+  covered.
 - **`shell_exec` runs an argv list, not `sh -c` (SEV-003).** Shell syntax is refused
   unless `jaiclaw.tools.exec.allow-shell-syntax: true`.
 - **kubectl read-only by default (SEV-004);** no shell syntax in any policy.
@@ -69,6 +76,19 @@ Upgrade guide: [`docs/MIGRATION-1.5.md`](docs/MIGRATION-1.5.md).
   lowered profile. Jobs already stored above the ceiling run at the ceiling, with a WARN once
   per job. An unknown `toolProfile` is now a tool error listing the valid values. Set the
   ceiling to `CODING` or `FULL` explicitly to keep such jobs.
+
+### Added
+
+- **Tool profile for verified, allow-listed webhook senders (opt-in).**
+  `jaiclaw.gateway.webhook.verified-sender-tool-profiles.<channelId>: MESSAGING` lifts the
+  `WEBHOOK_SAFE` clamp for a `/webhook/{channelId}` message that passed the channel's
+  signature verification and came from a sender on its non-empty allow-list, so an
+  allow-listed Telegram user can reply `done <id>` / `snooze <id> 1h`. Applied in
+  `GatewayService.onMessage`, after the adapter accepted the message; the Telegram check
+  re-verifies the secret-token header and `sender_id` itself. `CODING`/`FULL` need
+  `allow-privileged-verified-sender-profiles: true`; an unregistered channel, verification
+  off or an empty allow-list fails startup. New SPI `WebhookSenderVerifier`. Unset keeps
+  today's behaviour.
 
 ### Security
 

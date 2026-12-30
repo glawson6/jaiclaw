@@ -6,6 +6,7 @@ io.jaiclaw.autoconfigure.JaiClawPluginAutoConfiguration
 io.jaiclaw.autoconfigure.JaiClawMemoryAutoConfiguration
 io.jaiclaw.autoconfigure.JaiClawSkillsAutoConfiguration
 io.jaiclaw.autoconfigure.JaiClawAgentAutoConfiguration
+io.jaiclaw.autoconfigure.JaiClawWebhookSenderVerificationAutoConfiguration
 io.jaiclaw.autoconfigure.JaiClawGatewayAutoConfiguration
 io.jaiclaw.autoconfigure.JaiClawChannelAutoConfiguration
 io.jaiclaw.autoconfigure.JaiClawIdentityAutoConfiguration

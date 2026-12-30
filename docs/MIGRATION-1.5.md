@@ -225,6 +225,36 @@ verification on and must supply the key. The gateway app now honours `DISCORD_US
 The calendar agent tools no longer offer `tenantId` to the model; a value sent anyway is ignored and
 the session's tenant (or the configured default) is used.
 
+### Calendar and reminder tools are tagged with profiles
+
+With the default profile now `MINIMAL` and enforced (section 1), the calendar tools — built with the
+4-argument `ToolDefinition` constructor, so `FULL`-only — were invisible to most traffic. They are now
+tagged by base name (the `calendar_` prefix removed) through `CalendarToolProfiles`:
+
+| Kind | Tools | Visible at |
+|---|---|---|
+| Read | `list_events`, `get_event`, `get_available_slots`, `list_calendars`, `time_lookup`, `list_reminders`, `get_reminder`, `list_due_reminders`, `list_open_tasks` | `MINIMAL`, `WEBHOOK_SAFE`, `MESSAGING`, `CODING` (and `FULL`) |
+| Write | `create_event`, `update_event`, `delete_event`, `create_calendar`, `create_reminder`, `update_reminder`, `delete_reminder`, `complete_task`, `snooze_reminder`, `ack_reminder` | `MESSAGING`, `CODING` (and `FULL`) |
+| Any other name | — | `FULL` only |
+
+**Who is affected.** Callers at `MINIMAL` / `WEBHOOK_SAFE` now see the read tools; write tools need
+`MESSAGING` or above. A custom subclass of `AbstractCalendarTool` is tagged the same way by its name;
+one that passes explicit profiles keeps them. Code bridging calendar tools from elsewhere (e.g. an MCP
+calendar server) can call `CalendarToolProfiles.withProfiles(definition)` or
+`CalendarToolProfiles.forTool("list_reminders")`.
+
+## 14. Verified webhook senders can get a higher tool profile (opt-in)
+
+Nothing changes unless you configure it. Every `/webhook/{channelId}` message still runs at
+`WEBHOOK_SAFE`. New: `jaiclaw.gateway.webhook.verified-sender-tool-profiles.<channelId>` gives a higher
+profile (normally `MESSAGING`) to a message that passed the channel's signature verification **and**
+came from a sender on its non-empty allow-list — so an allow-listed Telegram user can reply
+`done 42` and have the agent complete the reminder. `CODING` / `FULL` additionally need
+`jaiclaw.gateway.webhook.allow-privileged-verified-sender-profiles: true`. Startup fails when the
+channel is not registered, has verification off, or has no allow-list. Telegram is supported today;
+see [TELEGRAM-SETUP.md](user/TELEGRAM-SETUP.md#let-allow-listed-users-act-on-their-replies-webhook-mode-150).
+A channel adapter supports it by implementing `io.jaiclaw.gateway.webhook.sender.WebhookSenderVerifier`.
+
 ## 13. Cron job tool profiles are capped
 
 **What changed.** A cron-manager job no longer runs with whatever `toolProfile` its creator asked

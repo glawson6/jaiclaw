@@ -25,6 +25,7 @@ import io.jaiclaw.gateway.attachment.AttachmentRouter;
 import io.jaiclaw.gateway.attachment.RouterResult;
 import io.jaiclaw.gateway.channel.TenantChannelAdapterRegistry;
 import io.jaiclaw.gateway.tenant.TenantResolver;
+import io.jaiclaw.gateway.webhook.sender.VerifiedWebhookSenderProfiles;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -67,6 +68,7 @@ public class GatewayService implements ChannelMessageHandler {
     private boolean autoVision = true;
     private EmergencyStop emergencyStop;
     private String estopMessage = GatewayProperties.DEFAULT_ESTOP_MESSAGE;
+    private VerifiedWebhookSenderProfiles verifiedWebhookSenderProfiles = VerifiedWebhookSenderProfiles.disabled();
 
     public static Builder builder() { return new Builder(); }
 
@@ -108,6 +110,15 @@ public class GatewayService implements ChannelMessageHandler {
         if (defaultToolProfile != null) {
             this.defaultToolProfile = defaultToolProfile;
         }
+    }
+
+    /**
+     * Wires the opt-in elevation for verified, allow-listed webhook senders
+     * ({@code jaiclaw.gateway.webhook.verified-sender-tool-profiles}). Null
+     * restores the default: every webhook message keeps {@code WEBHOOK_SAFE}.
+     */
+    public void setVerifiedWebhookSenderProfiles(VerifiedWebhookSenderProfiles profiles) {
+        this.verifiedWebhookSenderProfiles = profiles != null ? profiles : VerifiedWebhookSenderProfiles.disabled();
     }
 
     public void setHookDispatcher(AgentHookDispatcher hooks) {
@@ -239,6 +250,12 @@ public class GatewayService implements ChannelMessageHandler {
                 session = sessionManager.getOrCreate(sessionKey, defaultAgentId);
             }
             ToolProfile toolProfile = ToolProfileHolder.getOrDefault(defaultToolProfile);
+            // The adapter has verified the request and accepted the sender by the
+            // time it calls onMessage, so this is the earliest safe point to lift
+            // the webhook path's WEBHOOK_SAFE clamp for a verified, allow-listed
+            // sender. A no-op unless configured; never touches ToolProfileHolder —
+            // the profile travels in the AgentRuntimeContext built below.
+            toolProfile = verifiedWebhookSenderProfiles.resolve(message, toolProfile);
 
             // Build identity from tenant config or use default
             AgentIdentity identity = tenantConfig != null && tenantConfig.identity() != null
@@ -455,6 +472,7 @@ public class GatewayService implements ChannelMessageHandler {
         private ThreadOwnershipTracker ownershipTracker;
         private boolean autoVision = true;
         private ToolProfile defaultToolProfile;
+        private VerifiedWebhookSenderProfiles verifiedWebhookSenderProfiles;
 
         public Builder agentRuntime(AgentRuntime agentRuntime) { this.agentRuntime = agentRuntime; return this; }
         public Builder sessionManager(SessionManager sessionManager) { this.sessionManager = sessionManager; return this; }
@@ -468,6 +486,7 @@ public class GatewayService implements ChannelMessageHandler {
         public Builder ownershipTracker(ThreadOwnershipTracker ownershipTracker) { this.ownershipTracker = ownershipTracker; return this; }
         public Builder autoVision(boolean autoVision) { this.autoVision = autoVision; return this; }
         public Builder defaultToolProfile(ToolProfile defaultToolProfile) { this.defaultToolProfile = defaultToolProfile; return this; }
+        public Builder verifiedWebhookSenderProfiles(VerifiedWebhookSenderProfiles profiles) { this.verifiedWebhookSenderProfiles = profiles; return this; }
 
         public GatewayService build() {
             GatewayService svc = new GatewayService(agentRuntime, sessionManager, channelRegistry, defaultAgentId,
@@ -475,6 +494,7 @@ public class GatewayService implements ChannelMessageHandler {
                     tenantChannelAdapterRegistry, ownershipTracker);
             svc.setAutoVision(autoVision);
             svc.setDefaultToolProfile(defaultToolProfile);
+            svc.setVerifiedWebhookSenderProfiles(verifiedWebhookSenderProfiles);
             return svc;
         }
     }

@@ -276,6 +276,53 @@ Add this to `docker-compose/.env` alongside your bot token, or export it as an e
 
 Messages from users not on the list are silently dropped. Leave the variable blank or unset to allow everyone.
 
+### Let allow-listed users act on their replies (webhook mode, 1.5.0)
+
+Every message that arrives on `POST /webhook/telegram` runs with the `WEBHOOK_SAFE` tool profile:
+read-only tools, nothing that writes. That keeps a forged or stolen webhook from doing damage, but it
+also means a reply such as `done 42` or `snooze 42 1h` cannot complete or snooze a reminder.
+
+When webhook verification is on *and* the sender is on `allowed-users`, the message is from a known
+person. You can give those senders a higher profile:
+
+```yaml
+jaiclaw:
+  channels:
+    telegram:
+      enabled: true
+      webhook-url: https://bot.example.com/webhook/telegram
+      webhook-secret-token: ${TELEGRAM_WEBHOOK_SECRET_TOKEN}
+      verify-webhook: true                 # the default
+      allowed-users: "123456789,987654321" # required — must not be empty
+  gateway:
+    webhook:
+      verified-sender-tool-profiles:
+        telegram: MESSAGING
+```
+
+| Property | Default | Meaning |
+|---|---|---|
+| `jaiclaw.gateway.webhook.verified-sender-tool-profiles.<channelId>` | unset | Tool profile for a *verified, allow-listed* webhook sender on that channel. Unset keeps `WEBHOOK_SAFE` for everyone (the pre-1.5.0 behaviour). Must be above `WEBHOOK_SAFE`. |
+| `jaiclaw.gateway.webhook.allow-privileged-verified-sender-profiles` | `false` | Required to configure `CODING` or `FULL` above. Without it startup fails. |
+
+A message gets the configured profile only when all of these hold; otherwise it keeps `WEBHOOK_SAFE`:
+
+1. it arrived through `POST /webhook/telegram` (long polling never qualifies);
+2. its `X-Telegram-Bot-Api-Secret-Token` header matches `webhook-secret-token` — the gateway
+   re-checks this itself, after the adapter has accepted the message;
+3. its sender's user id (not the chat id) is on `allowed-users`.
+
+The configured profile may exceed `jaiclaw.security.default-tool-profile` — that is the point — but
+never a narrower profile the HTTP caller itself authenticated with. At startup the gateway logs
+`webhook channel 'telegram': verified allow-listed senders get tool profile MESSAGING (others: WEBHOOK_SAFE)`.
+
+Startup fails, naming the property and the missing precondition, when the configured channel is not
+registered, Telegram is in polling mode (`webhook-url` unset), `verify-webhook` is `false` or
+`webhook-secret-token` is unset, or `allowed-users` is empty.
+
+Calendar and reminder *write* tools (`create_reminder`, `complete_task`, `snooze_reminder`, …) are
+tagged `MESSAGING` and `CODING`, so `MESSAGING` is enough for the reminder replies above.
+
 ## Security
 
 - **Keep your token secret.** Anyone with the token can control the bot. Never commit it to version control.
