@@ -2,7 +2,7 @@ CREATE TABLE IF NOT EXISTS cron_job_definitions (
     id              VARCHAR(255) NOT NULL PRIMARY KEY,
     name            VARCHAR(255),
     agent_id        VARCHAR(255) NOT NULL DEFAULT 'default',
-    schedule        VARCHAR(255) NOT NULL,
+    schedule        VARCHAR(255),
     timezone        VARCHAR(64) NOT NULL DEFAULT 'UTC',
     prompt          CLOB,
     delivery_channel VARCHAR(255),
@@ -15,8 +15,16 @@ CREATE TABLE IF NOT EXISTS cron_job_definitions (
     system_prompt   CLOB,
     tool_profile    VARCHAR(64) NOT NULL DEFAULT 'MINIMAL',
     skills          VARCHAR(2048) DEFAULT '',
-    tenant_id       VARCHAR(255)
+    tenant_id       VARCHAR(255),
+    run_at          TIMESTAMP,
+    remove_on_complete BOOLEAN NOT NULL DEFAULT FALSE
 );
+
+-- Upgrade databases created before one-shot jobs existed (idempotent; runs on every start).
+-- One-shot jobs have a run_at and no schedule.
+ALTER TABLE cron_job_definitions ADD COLUMN IF NOT EXISTS run_at TIMESTAMP;
+ALTER TABLE cron_job_definitions ADD COLUMN IF NOT EXISTS remove_on_complete BOOLEAN NOT NULL DEFAULT FALSE;
+ALTER TABLE cron_job_definitions ALTER COLUMN schedule SET NULL;
 
 CREATE TABLE IF NOT EXISTS cron_execution_history (
     run_id          VARCHAR(255) NOT NULL PRIMARY KEY,

@@ -50,14 +50,16 @@ public class H2CronJobDefinitionStore implements CronJobDefinitionStore {
         jdbc.update("""
                 MERGE INTO cron_job_definitions (id, name, agent_id, schedule, timezone, prompt,
                     delivery_channel, delivery_target, enabled, last_run_at, next_run_at,
-                    provider, model, system_prompt, tool_profile, skills, tenant_id)
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                    provider, model, system_prompt, tool_profile, skills, tenant_id,
+                    run_at, remove_on_complete)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 """,
                 job.id(), job.name(), job.agentId(), job.schedule(), job.timezone(), job.prompt(),
                 job.deliveryChannel(), job.deliveryTarget(), job.enabled(),
                 toTimestamp(job.lastRunAt()), toTimestamp(job.nextRunAt()),
                 def.provider(), def.model(), def.systemPrompt(),
-                def.toolProfile().name(), skillsCsv, job.tenantId());
+                def.toolProfile().name(), skillsCsv, job.tenantId(),
+                toTimestamp(job.runAt()), job.removeOnComplete());
     }
 
     @Override
@@ -125,7 +127,9 @@ public class H2CronJobDefinitionStore implements CronJobDefinitionStore {
                     rs.getBoolean("enabled"),
                     toInstant(rs.getTimestamp("last_run_at")),
                     toInstant(rs.getTimestamp("next_run_at")),
-                    rs.getString("tenant_id")
+                    rs.getString("tenant_id"),
+                    toInstant(rs.getTimestamp("run_at")),
+                    rs.getBoolean("remove_on_complete")
             );
 
             String skillsCsv = rs.getString("skills");

@@ -85,30 +85,38 @@ public class CronJobManagerService {
 
     /**
      * Create a new cron job definition and schedule it if enabled.
+     * Recurring jobs need a valid cron {@code schedule}; one-shot jobs set {@code runAt} instead
+     * (and may set {@code removeOnComplete}). Results are delivered to the job's
+     * {@code deliveryChannel}/{@code deliveryTarget} by the registered delivery handlers.
+     *
+     * @throws IllegalArgumentException when the schedule, runAt or time zone is invalid —
+     *                                  nothing is stored in that case
      */
     public CronJobDefinition createJob(CronJobDefinition definition) {
         definition = toolProfilePolicy.enforceOnCreate(definition);
         CronJob cronJob = definition.cronJob();
         // Assign ID if not set
         if (cronJob.id() == null || cronJob.id().isBlank()) {
-            cronJob = new CronJob(
-                    UUID.randomUUID().toString(), cronJob.name(), cronJob.agentId(),
-                    cronJob.schedule(), cronJob.timezone(), cronJob.prompt(),
-                    cronJob.deliveryChannel(), cronJob.deliveryTarget(),
-                    cronJob.enabled(), cronJob.lastRunAt(), cronJob.nextRunAt());
+            cronJob = cronJob.withId(UUID.randomUUID().toString());
             definition = definition.withCronJob(cronJob);
         }
 
-        // Save to persistent store
+        // Save first so the H2-backed CronJobStore keeps the extended metadata
         definitionStore.save(definition);
 
-        // Schedule via CronService (which also computes nextRunAt)
-        CronJob scheduled = cronService.addJob(cronJob);
+        // Schedule via CronService (which also validates and computes nextRunAt)
+        CronJob scheduled;
+        try {
+            scheduled = cronService.addJob(cronJob);
+        } catch (IllegalArgumentException e) {
+            definitionStore.deleteById(cronJob.id());
+            throw e;
+        }
         definition = definition.withCronJob(scheduled);
         definitionStore.save(definition);
 
-        log.info("Created cron job: {} (id={}, schedule={})",
-                cronJob.name(), cronJob.id(), cronJob.schedule());
+        log.info("Created cron job: {} (id={}, {})", cronJob.name(), cronJob.id(),
+                cronJob.oneShot() ? "runAt=" + cronJob.runAt() : "schedule=" + cronJob.schedule());
         return definition;
     }
 

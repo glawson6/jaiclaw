@@ -2,6 +2,10 @@ server:
   port: ${GATEWAY_PORT:8080}
 
 jaiclaw:
+  cron:
+    # CronService is auto-configured by jaiclaw-cron. Prompt jobs run with this tool profile.
+    tool-profile: full
+    store-path: ${user.home}/.jaiclaw/examples/sales-report/cron-jobs.json
   security:
     # Since 1.5.0 requests without an authenticated tool profile (api-key callers,
     # mode=none, channel messages) get MINIMAL. This example's tools are FULL-tagged.

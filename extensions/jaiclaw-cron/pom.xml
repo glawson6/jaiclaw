@@ -28,6 +28,25 @@
             <artifactId>slf4j-api</artifactId>
         </dependency>
 
+        <!-- Optional: CronAutoConfiguration (active only in Spring Boot apps) -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-autoconfigure</artifactId>
+            <optional>true</optional>
+        </dependency>
+        <!-- Optional: AgentCronRunner runs prompt jobs through the AgentRuntime -->
+        <dependency>
+            <groupId>io.jaiclaw</groupId>
+            <artifactId>jaiclaw-agent</artifactId>
+            <optional>true</optional>
+        </dependency>
+        <!-- Optional: ChannelCronDeliveryHandler delivers results through the ChannelRegistry -->
+        <dependency>
+            <groupId>io.jaiclaw</groupId>
+            <artifactId>jaiclaw-channel-api</artifactId>
+            <optional>true</optional>
+        </dependency>
+
         <!-- Test: Spock + Groovy -->
         <dependency>
             <groupId>org.apache.groovy</groupId>
@@ -37,6 +56,21 @@
         <dependency>
             <groupId>org.spockframework</groupId>
             <artifactId>spock-core</artifactId>
+            <scope>test</scope>
+        </dependency>
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-test</artifactId>
+            <scope>test</scope>
+        </dependency>
+        <dependency>
+            <groupId>net.bytebuddy</groupId>
+            <artifactId>byte-buddy</artifactId>
+            <scope>test</scope>
+        </dependency>
+        <dependency>
+            <groupId>org.objenesis</groupId>
+            <artifactId>objenesis</artifactId>
             <scope>test</scope>
         </dependency>
     </dependencies>

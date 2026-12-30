@@ -16,6 +16,8 @@ import io.jaiclaw.cronmanager.policy.JobToolProfilePolicy;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
+import java.time.Instant;
+import java.time.format.DateTimeParseException;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -108,11 +110,15 @@ public class CronManagerMcpToolProvider implements McpToolProvider {
 
     private McpToolResult handleCreateJob(Map<String, Object> args, TenantContext tenant) throws JacksonException {
         String name = (String) args.getOrDefault("name", "Unnamed Job");
-        String schedule = (String) args.get("schedule");
+        String schedule = blankToNull((String) args.get("schedule"));
+        String runAtText = blankToNull((String) args.get("runAt"));
         String prompt = (String) args.get("prompt");
         String agentId = (String) args.getOrDefault("agentId", "default");
         String timezone = (String) args.getOrDefault("timezone", "UTC");
         boolean enabled = (Boolean) args.getOrDefault("enabled", true);
+        boolean removeOnComplete = (Boolean) args.getOrDefault("removeOnComplete", false);
+        String deliveryChannel = blankToNull((String) args.get("deliveryChannel"));
+        String deliveryTarget = blankToNull((String) args.get("deliveryTarget"));
         Object profileArg = args.get("toolProfile");
         Optional<ToolProfile> requestedProfile = JobToolProfilePolicy.parse(profileArg == null ? null : profileArg.toString());
         if (requestedProfile.isEmpty()) {
@@ -120,8 +126,26 @@ public class CronManagerMcpToolProvider implements McpToolProvider {
                     + JobToolProfilePolicy.validProfileNames());
         }
 
-        if (schedule == null || prompt == null) {
-            return McpToolResult.error("'schedule' and 'prompt' are required");
+        if (prompt == null || prompt.isBlank()) {
+            return McpToolResult.error("'prompt' is required");
+        }
+        if (schedule == null && runAtText == null) {
+            return McpToolResult.error("Either 'schedule' (cron expression) or 'runAt' (ISO-8601 instant) is required");
+        }
+        if (schedule != null && runAtText != null) {
+            return McpToolResult.error("Give either 'schedule' or 'runAt', not both");
+        }
+        Instant runAt = null;
+        if (runAtText != null) {
+            try {
+                runAt = Instant.parse(runAtText);
+            } catch (DateTimeParseException e) {
+                return McpToolResult.error("'runAt' must be an ISO-8601 instant such as 2026-12-24T09:00:00Z, got '"
+                        + runAtText + "'");
+            }
+        }
+        if (deliveryTarget != null && deliveryChannel == null) {
+            return McpToolResult.error("'deliveryTarget' needs a 'deliveryChannel'");
         }
 
         String tenantId = tenant != null ? tenant.getTenantId() : null;
@@ -131,8 +155,12 @@ public class CronManagerMcpToolProvider implements McpToolProvider {
                 .name(name)
                 .agentId(agentId)
                 .schedule(schedule)
+                .runAt(runAt)
+                .removeOnComplete(removeOnComplete)
                 .timezone(timezone)
                 .prompt(prompt)
+                .deliveryChannel(deliveryChannel)
+                .deliveryTarget(deliveryTarget)
                 .enabled(enabled)
                 .tenantId(tenantId)
                 .build();
@@ -144,8 +172,16 @@ public class CronManagerMcpToolProvider implements McpToolProvider {
         CronJobDefinition definition = new CronJobDefinition(
                 cronJob, null, null, null, profileDecision.effective(), List.of());
 
-        CronJobDefinition created = managerService.createJob(definition);
-        return McpToolResult.success(JobProfileClampMessage.prefix(created, profileDecision) + toJson(created));
+        try {
+            CronJobDefinition created = managerService.createJob(definition);
+            return McpToolResult.success(JobProfileClampMessage.prefix(created, profileDecision) + toJson(created));
+        } catch (IllegalArgumentException e) {
+            return McpToolResult.error(e.getMessage());
+        }
+    }
+
+    private static String blankToNull(String value) {
+        return value == null || value.isBlank() ? null : value;
     }
 
     private McpToolResult handleListJobs() throws JacksonException {
@@ -224,13 +260,17 @@ public class CronManagerMcpToolProvider implements McpToolProvider {
     private static final String CREATE_JOB_SCHEMA = """
             {"type": "object", "properties": {\
             "name": {"type": "string", "description": "Human-readable job name"},\
-            "schedule": {"type": "string", "description": "5-field cron expression (minute hour day month day-of-week)"},\
+            "schedule": {"type": "string", "description": "Recurring job: 5-field cron expression (minute hour day-of-month month day-of-week). Supports *, ranges 1-5, lists 1,15, steps */15, ?, names JAN-DEC and SUN-SAT, and @daily/@hourly/@weekly/@monthly/@yearly. Example: '0 7 * * MON-FRI'"},\
+            "runAt": {"type": "string", "format": "date-time", "description": "One-shot job: ISO-8601 instant to run once, e.g. 2026-12-24T09:00:00Z. Use instead of schedule"},\
+            "removeOnComplete": {"type": "boolean", "description": "One-shot only: delete the job after it runs instead of disabling it (default: false)"},\
             "prompt": {"type": "string", "description": "The prompt to send to the agent"},\
             "agentId": {"type": "string", "description": "Agent ID (default: 'default')"},\
-            "timezone": {"type": "string", "description": "Timezone for schedule (default: 'UTC')"},\
+            "timezone": {"type": "string", "description": "IANA time zone the schedule is evaluated in (default: 'UTC')"},\
+            "deliveryChannel": {"type": "string", "description": "Channel id that receives the agent's response, e.g. telegram, slack, email. Responses that are blank or exactly NO_UPDATE are not delivered"},\
+            "deliveryTarget": {"type": "string", "description": "Recipient on the delivery channel: chat id, channel id or e-mail address"},\
             "enabled": {"type": "boolean", "description": "Whether job is enabled (default: true)"},\
             "toolProfile": {"type": "string", "description": "Tool profile: NONE, MINIMAL, WEBHOOK_SAFE, MESSAGING, CODING, FULL (default: MINIMAL). Capped: the job gets the least privileged of this, your own tool profile and the operator ceiling jaiclaw.cron.manager.max-tool-profile (default MESSAGING); a higher request is lowered, not rejected"}\
-            }, "required": ["schedule", "prompt"]}""";
+            }, "required": ["prompt"]}""";
 
     private static final String HISTORY_SCHEMA = """
             {"type": "object", "properties": {\

@@ -1,15 +1,45 @@
 package io.jaiclaw.cron;
 
-import java.time.*;
-import java.time.temporal.ChronoUnit;
-import java.util.Arrays;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
+import java.time.DateTimeException;
+import java.time.Instant;
+import java.time.ZoneId;
 import java.util.Optional;
 
 /**
- * Parses standard cron expressions and computes next fire times.
- * Supports 5-field cron: minute hour day-of-month month day-of-week.
+ * Parses standard 5-field cron expressions and computes next fire times.
+ * See {@link CronExpression} for the supported syntax, day-of-month/day-of-week semantics and
+ * DST handling.
+ *
+ * <p>The {@code nextFireTime} methods are lenient: an invalid expression or zone logs a WARN and
+ * returns {@link Optional#empty()}. Use {@link #parse(String)} / {@link #validate(String, String)}
+ * when invalid input should be rejected.
  */
 public class CronScheduleComputer {
+
+    private static final Logger log = LoggerFactory.getLogger(CronScheduleComputer.class);
+
+    /**
+     * Parses and validates an expression.
+     *
+     * @throws IllegalArgumentException when the expression is invalid
+     */
+    public CronExpression parse(String cronExpression) {
+        return CronExpression.parse(cronExpression);
+    }
+
+    /**
+     * Validates both the expression and the time zone.
+     *
+     * @throws IllegalArgumentException with a descriptive message when either is invalid
+     */
+    public CronExpression validate(String cronExpression, String timezone) {
+        CronExpression expression = CronExpression.parse(cronExpression);
+        toZone(timezone);
+        return expression;
+    }
 
     public Optional<Instant> nextFireTime(String cronExpression, String timezone) {
         return nextFireTime(cronExpression, timezone, Instant.now());
@@ -17,43 +47,19 @@ public class CronScheduleComputer {
 
     public Optional<Instant> nextFireTime(String cronExpression, String timezone, Instant after) {
         try {
-            ZoneId zone = ZoneId.of(timezone);
-            ZonedDateTime now = after.atZone(zone).truncatedTo(ChronoUnit.MINUTES).plusMinutes(1);
-            int[] fields = parseCron(cronExpression);
-
-            for (int i = 0; i < 525960; i++) {
-                ZonedDateTime candidate = now.plusMinutes(i);
-                if (matches(candidate, fields)) {
-                    return Optional.of(candidate.toInstant());
-                }
-            }
-            return Optional.empty();
-        } catch (Exception e) {
+            return CronExpression.parse(cronExpression).next(after, toZone(timezone));
+        } catch (IllegalArgumentException e) {
+            log.warn("Cannot compute next fire time: {}", e.getMessage());
             return Optional.empty();
         }
     }
 
-    boolean matches(ZonedDateTime dt, int[] fields) {
-        return matchField(dt.getMinute(), fields[0])
-                && matchField(dt.getHour(), fields[1])
-                && matchField(dt.getDayOfMonth(), fields[2])
-                && matchField(dt.getMonthValue(), fields[3])
-                && matchField(dt.getDayOfWeek().getValue() % 7, fields[4]);
-    }
-
-    int[] parseCron(String expression) {
-        String[] parts = expression.trim().split("\\s+");
-        if (parts.length != 5) {
-            throw new IllegalArgumentException("Invalid cron expression: expected 5 fields, got " + parts.length);
+    static ZoneId toZone(String timezone) {
+        if (timezone == null || timezone.isBlank()) return ZoneId.of("UTC");
+        try {
+            return ZoneId.of(timezone);
+        } catch (DateTimeException e) {
+            throw new IllegalArgumentException("Invalid time zone '" + timezone + "': " + e.getMessage(), e);
         }
-        int[] fields = new int[5];
-        for (int i = 0; i < 5; i++) {
-            fields[i] = parts[i].equals("*") ? -1 : Integer.parseInt(parts[i]);
-        }
-        return fields;
-    }
-
-    private boolean matchField(int actual, int expected) {
-        return expected == -1 || expected == actual;
     }
 }

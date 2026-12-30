@@ -1,7 +1,8 @@
 package io.jaiclaw.cron;
 
+import tools.jackson.databind.DeserializationFeature;
 import tools.jackson.databind.ObjectMapper;
-import tools.jackson.databind.SerializationFeature;
+import tools.jackson.databind.json.JsonMapper;
 import io.jaiclaw.core.model.CronJob;
 import io.jaiclaw.core.tenant.TenantGuard;
 import org.slf4j.Logger;
@@ -32,7 +33,12 @@ public class JsonFileCronJobStore implements CronJobStore {
     public JsonFileCronJobStore(Path storePath, TenantGuard tenantGuard) {
         this.storePath = storePath;
         this.tenantGuard = tenantGuard;
-        this.mapper = new ObjectMapper();
+        // Lenient about missing/null primitives so job files written by older releases
+        // (before runAt/removeOnComplete existed) still load.
+        this.mapper = JsonMapper.builder()
+                .disable(DeserializationFeature.FAIL_ON_NULL_FOR_PRIMITIVES)
+                .disable(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES)
+                .build();
         load();
     }
 

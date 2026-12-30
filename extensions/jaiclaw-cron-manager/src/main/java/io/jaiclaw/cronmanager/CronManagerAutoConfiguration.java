@@ -2,10 +2,14 @@ package io.jaiclaw.cronmanager;
 
 import io.jaiclaw.agent.AgentRuntime;
 import io.jaiclaw.agent.session.SessionManager;
+import io.jaiclaw.core.ops.EmergencyStop;
 import io.jaiclaw.core.tenant.TenantGuard;
 import io.jaiclaw.cron.CronJobExecutor;
 import io.jaiclaw.cron.CronJobStore;
 import io.jaiclaw.cron.CronService;
+import io.jaiclaw.cron.autoconfigure.CronAutoConfiguration;
+import io.jaiclaw.cron.autoconfigure.CronProperties;
+import io.jaiclaw.cron.delivery.CronDeliveryHandler;
 import org.springframework.beans.factory.ObjectProvider;
 import io.jaiclaw.cronmanager.agent.CronAgentFactory;
 import io.jaiclaw.cronmanager.batch.CronBatchJobFactory;
@@ -17,6 +21,7 @@ import io.jaiclaw.cronmanager.policy.JobToolProfilePolicy;
 import org.springframework.batch.core.launch.JobLauncher;
 import org.springframework.batch.core.repository.JobRepository;
 import org.springframework.boot.autoconfigure.AutoConfiguration;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.context.annotation.Bean;
 import org.springframework.transaction.PlatformTransactionManager;
@@ -25,21 +30,29 @@ import org.springframework.transaction.PlatformTransactionManager;
  * Auto-configuration for the Cron Manager extension.
  * Activates only when {@code jaiclaw.cron.manager.enabled=true}.
  * <p>
+ * An opt-in layer over jaiclaw-cron's {@link CronAutoConfiguration}: it runs first, so its
+ * H2-aware {@link CronJobExecutor} (per-job tool profile from the job definition) and
+ * {@link CronService} take precedence. Every bean is {@code @ConditionalOnMissingBean}.
+ * The service is built with the same {@code jaiclaw.cron.*} settings and receives every
+ * {@link CronDeliveryHandler} bean.
+ * <p>
  * Does NOT provide {@link io.jaiclaw.gateway.mcp.McpServerRegistry} or
  * {@link io.jaiclaw.gateway.mcp.McpController} — those are provided by the gateway's
  * auto-configuration (embedded mode) or the app's standalone configuration.
  */
-@AutoConfiguration
+@AutoConfiguration(before = CronAutoConfiguration.class)
 @ConditionalOnProperty(name = "jaiclaw.cron.manager.enabled", havingValue = "true")
 class CronManagerAutoConfiguration {
 
     @Bean
+    @ConditionalOnMissingBean
     CronAgentFactory cronAgentFactory(SessionManager sessionManager, AgentRuntime agentRuntime,
                                       ObjectProvider<JobToolProfilePolicy> profilePolicyProvider) {
         return new CronAgentFactory(sessionManager, agentRuntime, policy(profilePolicyProvider));
     }
 
     @Bean
+    @ConditionalOnMissingBean
     CronJobExecutor cronJobExecutor(CronJobDefinitionStore definitionStore,
                                     CronAgentFactory agentFactory) {
         return new CronJobExecutor(job -> {
@@ -50,16 +63,19 @@ class CronManagerAutoConfiguration {
     }
 
     @Bean
+    @ConditionalOnMissingBean
     CronService cronService(CronJobStore cronJobStore, CronJobExecutor cronJobExecutor,
                             TenantGuard tenantGuard,
-                            ObjectProvider<io.jaiclaw.core.ops.EmergencyStop> emergencyStopProvider) {
-        CronService service = new CronService(cronJobStore, cronJobExecutor, 5, 600, tenantGuard);
-        // Optional: skip (and reschedule) due jobs while the operator has paused.
-        service.setEmergencyStop(emergencyStopProvider.getIfAvailable());
-        return service;
+                            ObjectProvider<CronProperties> cronProperties,
+                            ObjectProvider<EmergencyStop> emergencyStopProvider,
+                            ObjectProvider<CronDeliveryHandler> deliveryHandlers) {
+        return CronAutoConfiguration.createCronService(cronJobStore, cronJobExecutor,
+                cronProperties.getIfAvailable(), tenantGuard, emergencyStopProvider.getIfAvailable(),
+                deliveryHandlers.orderedStream().toList());
     }
 
     @Bean
+    @ConditionalOnMissingBean
     CronBatchJobFactory cronBatchJobFactory(JobRepository jobRepository,
                                             PlatformTransactionManager transactionManager,
                                             CronAgentFactory agentFactory,
@@ -68,6 +84,7 @@ class CronManagerAutoConfiguration {
     }
 
     @Bean
+    @ConditionalOnMissingBean
     CronJobManagerService cronJobManagerService(CronJobDefinitionStore definitionStore,
                                                 CronExecutionStore executionStore,
                                                 CronService cronService,
@@ -82,12 +99,14 @@ class CronManagerAutoConfiguration {
     }
 
     @Bean
+    @ConditionalOnMissingBean
     CronManagerMcpToolProvider cronManagerMcpToolProvider(CronJobManagerService managerService,
                                                           ObjectProvider<JobToolProfilePolicy> profilePolicyProvider) {
         return new CronManagerMcpToolProvider(managerService, policy(profilePolicyProvider));
     }
 
     @Bean
+    @ConditionalOnMissingBean
     CronManagerLifecycle cronManagerLifecycle(CronJobManagerService managerService) {
         return new CronManagerLifecycle(managerService);
     }

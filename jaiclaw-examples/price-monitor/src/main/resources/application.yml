@@ -2,6 +2,10 @@ server:
   port: ${GATEWAY_PORT:8080}
 
 jaiclaw:
+  cron:
+    # CronService is auto-configured by jaiclaw-cron. Prompt jobs run with this tool profile.
+    tool-profile: full
+    store-path: ${user.home}/.jaiclaw/examples/price-monitor/cron-jobs.json
   skills:
     allow-bundled: []
   security:
@@ -48,3 +52,7 @@ spring:
       base-url: ${MINIMAX_BASE_URL:https://api.minimax.chat}
       chat:
         model: ${MINIMAX_MODEL:M2-her}
+
+# Phone number that receives price-drop SMS alerts (ChannelCronDeliveryHandler).
+price-monitor:
+  alert-to: ${PRICE_ALERT_TO:}

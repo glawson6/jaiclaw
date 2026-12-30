@@ -82,3 +82,21 @@ service.stop();
 - Job store persists to a single JSON file using Jackson with JavaTimeModule
 - Run history is kept in-memory with a configurable max size per job
 - The executor function is injected, keeping the cron module decoupled from the agent runtime
+
+## Timeouts, overlap and failure logging
+
+- **Timeout** — `jaiclaw.cron.timeout` (default `600s`; the `CronService` constructor's
+  `jobTimeoutSeconds`) is enforced. Each run executes on its own virtual thread; a run that takes
+  longer is interrupted and recorded as `CronJobResult.Failure` with the error
+  `timed out after Ns`. Delivery handlers receive that failure, and the job is rescheduled as
+  usual (a one-shot completes — disabled or removed — exactly as after any other run). `runNow`
+  applies the same timeout. `0` disables the timeout.
+- **No self-overlap** — a job never runs twice at once. If an earlier run is still alive (for
+  example a task that ignores the interrupt after a timeout), the next occurrence is skipped with a
+  WARN and rescheduled, and `runNow` returns `Failure("Job is already running")`. Other jobs are
+  not held up: the scheduler thread is released at the timeout.
+- **Failure logging** — the first failure of a job (its first run, or the first failure after a
+  success) is logged at ERROR with the full stack trace. Further consecutive failures log one WARN
+  line with the job id, name and root-cause message (e.g. `ConnectException: Connection refused`);
+  the stack trace is logged only at DEBUG. The next success logs an INFO "recovered" line and
+  re-arms the ERROR. `CronJobResult.Failure.error()` still carries the exception message.
