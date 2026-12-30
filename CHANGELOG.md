@@ -11,10 +11,15 @@ hints, full lists of new examples), see `releases/release-X.Y.Z.md`.
 
 ## [Unreleased]
 
-Next on the `2.0.0-SNAPSHOT` line — a major version: secure-by-default behaviour
-changes plus removed public constructors (see `releases/release-2.0.0.md`). Owed after
-2.0.0: Part E Logto adapter; per-tool OAuth scopes; the A2A / checkpoint scope in
-`docs/issues/IMPLEMENTATION-PLAN-1.3.0.md`.
+Owed after 2.0.0: Part E Logto adapter; per-tool OAuth scopes; the A2A / checkpoint
+scope in `docs/issues/IMPLEMENTATION-PLAN-1.3.0.md`.
+
+## [2.0.0] - 2026-12-30
+
+A major version: secure-by-default behaviour changes plus removed public constructors.
+Release notes: [`releases/release-2.0.0.md`](releases/release-2.0.0.md). New guides:
+[Reminders](docs/user/REMINDERS.md), [Calendar API](docs/user/CALENDAR-API.md),
+[macOS notification channel](docs/user/MACOS-NOTIFICATION-CHANNEL.md).
 
 ### Changed (breaking) — the 2026-11-16 HIGH findings
 

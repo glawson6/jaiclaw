@@ -1,6 +1,6 @@
 # JaiClaw 2.0.0
 
-**Release date:** TBD (draft — prepared 2026-12-30)
+**Release date:** 2026-12-30
 
 2.0.0 is a major release. It makes JaiClaw secure by default and removes several
 public constructors, which semver puts in a major version. Read
@@ -39,6 +39,9 @@ Adopters relied on both of these, and 2.0.0 fixes both:
 | `jaiclaw-reminders` + `jaiclaw-starter-reminders` | reminder dispatcher and the optional agenda, overdue and weekly-review jobs |
 | `jaiclaw-channel-macos` | outbound-only macOS notification channel |
 
+Guides: [Reminders](../docs/user/REMINDERS.md), [Calendar API](../docs/user/CALENDAR-API.md),
+[macOS notification channel](../docs/user/MACOS-NOTIFICATION-CHANNEL.md).
+
 ## Breaking changes
 
 [`docs/MIGRATION-2.0.md`](../docs/MIGRATION-2.0.md) covers each change and how to opt
@@ -62,6 +65,9 @@ out. In summary:
   `McpServerEntry` (use `McpServerEntry.of(...)`), `ExecPolicyConfig`,
   `HttpTriggerProperties`, `MessagingMcpToolProvider`, and
   `ChannelsProperties.TelegramProperties` (now private).
+- **Published artifacts:** the examples and the runnable apps (`jaiclaw-gateway-app`,
+  `jaiclaw-shell`, `jaiclaw-cron-manager-app`) are no longer published to Maven Central (use
+  the container images), and the BOM no longer lists `jaiclaw-gateway-app` or `jaiclaw-shell`.
 - Calendar model classes moved to `jaiclaw-calendar-api`. Their packages are unchanged,
   and `jaiclaw-calendar` still brings them in transitively.
 
@@ -73,6 +79,10 @@ out. In summary:
 - OpenTelemetry 1.62.0 → 1.69.1; `plexus-utils` 3.5.1 → 3.6.1 (`jaiclaw-maven-plugin`)
 
 ## Bug fixes
+
+- `jaiclaw-maven-plugin` now resolves from TapTech Nexus: its dependencies
+  `jaiclaw-prompt-analyzer` and `jaiclaw-project-scaffolder`, and five other libraries, were
+  never deployed there.
 
 - A failed agent run replies with the configured error sentence, never the provider's
   exception text. `/api/chat` carries an `error` field.
@@ -90,9 +100,3 @@ out. In summary:
   decompression-size issue until a fixed JJWT is released.
 - CI: an OSV dependency gate (keyless) and a jsoup duplicate-classes guard.
   dependency-check still needs the `NVD_API_KEY` secret.
-
-## Open before tagging
-
-- Maven Central file allowance (see `docs/dev/CENTRAL-PUBLISHING-LIMITS-2026-12-01.md`)
-- User docs for `jaiclaw-reminders`, `jaiclaw-calendar-api` and `jaiclaw-channel-macos`
-- Downstream trial of `2.0.0-SNAPSHOT` in one taptech-company app
