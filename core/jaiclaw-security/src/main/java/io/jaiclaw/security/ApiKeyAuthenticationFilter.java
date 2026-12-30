@@ -109,7 +109,7 @@ public class ApiKeyAuthenticationFilter extends OncePerRequestFilter {
     /**
      * Enables per-key tool profiles (SEV-065). Without a resolver every key
      * authenticates with no profile and so receives
-     * {@code jaiclaw.security.default-tool-profile}, as before 1.5.0.
+     * {@code jaiclaw.security.default-tool-profile}, as before 2.0.0.
      */
     public void setToolProfileResolver(ApiKeyToolProfileResolver toolProfileResolver) {
         this.toolProfileResolver = toolProfileResolver;

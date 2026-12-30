@@ -4,15 +4,15 @@ This document tracks notable changes between JaiClaw releases.
 
 ## 1.4.0 (2026-11-30)
 
-### Default tool profile — flip deferred to 1.5.0
+### Default tool profile — flip deferred to 2.0.0
 
 `jaiclaw.security.default-tool-profile` **still defaults to `FULL`.** The flip
 to `MINIMAL` promised since 1.2.0 was implemented and verified for 1.4.0, then
-held back so this release is additive; it is the first item for 1.5.0. Set
+held back so this release is additive; it is the first item for 2.0.0. Set
 `default-tool-profile: MINIMAL` explicitly now — the read-only working set is
 usable since 1.3.0 and the startup warning stops once the property is set.
 
-> **Done in 1.5.0:** the default is now `MINIMAL`, and the request profile now
+> **Done in 2.0.0:** the default is now `MINIMAL`, and the request profile now
 > bounds the agent's tool set. Set `default-tool-profile: FULL` explicitly to
 > keep the 1.4.x behaviour — see [SECURITY.md](../../SECURITY.md).
 
@@ -62,7 +62,7 @@ behaviour notes in [`releases/release-1.3.1.md`](../../releases/release-1.3.1.md
 
 ### Breaking changes
 
-None. The `default-tool-profile` flip to `MINIMAL` remains scheduled for 1.4.0 *(since moved to 1.5.0 — built for 1.4.0 and held back; see the 1.4.0 entry above)*.
+None. The `default-tool-profile` flip to `MINIMAL` remains scheduled for 1.4.0 *(since moved to 2.0.0 — built for 1.4.0 and held back; see the 1.4.0 entry above)*.
 
 ## 1.3.0 (2026-10-07)
 

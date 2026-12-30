@@ -67,7 +67,7 @@ public interface ApiKeyStore {
      * @param toolProfile the tool profile configured on the key itself
      *                 ({@code tool-profile}), or {@code null} when the key names
      *                 none — the profile is then derived from {@code role} via the
-     *                 role mapping, or the deployment default. Since 1.5.0.
+     *                 role mapping, or the deployment default. Since 2.0.0.
      */
     record ApiKeyIdentity(String keyName, String tenantId, String role, ToolProfile toolProfile) {
 
@@ -79,7 +79,7 @@ public interface ApiKeyStore {
 
         /**
          * An identity with no explicit tool profile — the shape every
-         * {@code ApiKeyStore} implementation written before 1.5.0 constructs.
+         * {@code ApiKeyStore} implementation written before 2.0.0 constructs.
          */
         public ApiKeyIdentity(String keyName, String tenantId, String role) {
             this(keyName, tenantId, role, null);

@@ -16,7 +16,7 @@ sandbox, `/goal` `/loop` `/heartbeat`, session search, credential pools,
 (2026-11-30) shipped the skill security scanner and a dependency refresh
 instead, so this scope — with the `default-tool-profile` flip to `MINIMAL`
 (built for 1.4.0, held back) and the Part E Logto adapter — is the candidate
-scope for **1.5.0**. Read every "1.3.0" below as "the next feature
+scope for **2.0.0**. Read every "1.3.0" below as "the next feature
 release".
 
 ---

@@ -145,7 +145,7 @@ class CommandPolicySpec extends Specification {
 
     // --- Kubectl policy: unrestricted ---
 
-    def "kubectl default policy is read-only (1.5.0)"() {
+    def "kubectl default policy is read-only (2.0.0)"() {
         expect:
         KubectlPolicyConfig.DEFAULT.policy() == KubectlPolicyConfig.POLICY_READ_ONLY
         new KubectlPolicyConfig(null, null, null).policy() == KubectlPolicyConfig.POLICY_READ_ONLY

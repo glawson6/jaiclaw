@@ -8,7 +8,7 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 
 /**
- * Tool profile for <em>verified, allow-listed</em> webhook senders (1.5.0, opt-in).
+ * Tool profile for <em>verified, allow-listed</em> webhook senders (2.0.0, opt-in).
  * Prefix: {@code jaiclaw.gateway.webhook}.
  *
  * <pre>{@code
@@ -24,7 +24,7 @@ import java.util.Map;
  * for a message that arrived through the webhook path, passed the channel's
  * signature verification <em>and</em> came from a sender on the channel's
  * non-empty allow-list. Every other message keeps {@code WEBHOOK_SAFE}. Unset (the
- * default) is exactly the pre-1.5.0 behaviour.
+ * default) is exactly the pre-2.0.0 behaviour.
  *
  * <p>Exactly one public constructor (Boot 4 record-binder rule); programmatic
  * defaults come from {@link #defaults()}.

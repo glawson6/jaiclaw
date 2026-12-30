@@ -58,7 +58,7 @@ Resources have opaque URIs (e.g. `docs://architecture`) and a MIME type. Use for
 
 ## Gateway wiring
 
-**File:** [`core/jaiclaw-mcp-client/src/main/java/io/jaiclaw/gateway/mcp/McpServerRegistry.java`](../../../core/jaiclaw-mcp-client/src/main/java/io/jaiclaw/gateway/mcp/McpServerRegistry.java) (in `jaiclaw-mcp-client` since 1.5.0; same package, the gateway depends on it)
+**File:** [`core/jaiclaw-mcp-client/src/main/java/io/jaiclaw/gateway/mcp/McpServerRegistry.java`](../../../core/jaiclaw-mcp-client/src/main/java/io/jaiclaw/gateway/mcp/McpServerRegistry.java) (in `jaiclaw-mcp-client` since 2.0.0; same package, the gateway depends on it)
 
 - Two `ConcurrentHashMap`s (one for tool providers, one for resource providers), keyed by `getServerName()`
 - Populated at startup via Spring's `List<McpToolProvider>` + `List<McpResourceProvider>` injection
@@ -90,7 +90,7 @@ All three implement the same `McpToolProvider` SPI, so a JaiClaw gateway can re-
 
 ## Using remote MCP tools from the agent (`jaiclaw-mcp-client`)
 
-Since 1.5.0 the MCP **client** side is its own module, so an app without the gateway can
+Since 2.0.0 the MCP **client** side is its own module, so an app without the gateway can
 point at a remote MCP server and the LLM gets its tools. Add the dependency (the gateway
 already pulls it in):
 
@@ -191,7 +191,7 @@ stateless (each call is its own request) and need no reconnect; `stdio` servers 
 if their process exits.
 
 Both the flat form above (`jaiclaw.mcp-servers.<name>.*`) and the record-shaped
-`jaiclaw.mcp-servers.servers.<name>.*` are accepted — and both connect at startup (before 1.5.0
+`jaiclaw.mcp-servers.servers.<name>.*` are accepted — and both connect at startup (before 2.0.0
 the flat form was silently ignored).
 
 Scope limits: these are global, deployment-level tools. Per-agent `mcp-servers` references

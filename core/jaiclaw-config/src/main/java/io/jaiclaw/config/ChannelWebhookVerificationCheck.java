@@ -4,7 +4,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 /**
- * Startup checks for inbound webhook authentication (1.5.0, SEV-006).
+ * Startup checks for inbound webhook authentication (2.0.0, SEV-006).
  *
  * <p>{@code /webhook/**} is {@code permitAll} in every security mode — a chat
  * platform cannot present a JaiClaw credential — so the platform's own signature

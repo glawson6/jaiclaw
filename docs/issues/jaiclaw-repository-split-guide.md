@@ -31,7 +31,7 @@ Evidence labels match the hardening guide: **V** = verified at `d221f887` agains
 
 **S2 is the template for the hardening guide's external labs.** The proposed `jaiclaw-reference-helpdesk`, `jaiclaw-benchmarks`, `jaiclaw-load-lab`, `jaiclaw-scale-lab` and `jaiclaw-security-lab` repositories (guide §7) need exactly the build model S2 establishes: an own parent that imports `jaiclaw-bom` at a pinned `jaiclaw.version`, Central-only resolution, a version-sync check and CI. Build S2 first and copy it; do not invent a second model.
 
-**S1 does not change security defaults.** It moves Spring wiring between modules; tool-profile, approval and webhook defaults stay exactly as they are. The `default-tool-profile` flip to `MINIMAL` is a separate SEC-01 item owed for 1.5.0 per the 1.4.0 release notes.
+**S1 does not change security defaults.** It moves Spring wiring between modules; tool-profile, approval and webhook defaults stay exactly as they are. The `default-tool-profile` flip to `MINIMAL` is a separate SEC-01 item owed for 2.0.0 per the 1.4.0 release notes.
 
 ## 3. Baseline and discovery
 
@@ -81,14 +81,14 @@ Disk is not a motive: the 9.1 GB working tree is 9.0 GB of `target/` fat jars th
 | S0-03 | P0 | `release.sh`, `deploy-nexus.sh` | Mandatory args; no fat-jar rebuild on the Nexus pass | Release dry run; `target/` stays thin after a Nexus deploy |
 | S0-04 | P0 | `install.sh` release mode | CLI download works | `install.sh` release mode installs `jaiclaw-cli` exec jar |
 | S0-05 | P1 | Guards | BOM membership and module-count drift fail CI | Both scripts pass; a deliberate drift fails the workflow |
-| S0-06 | P1 | Snapshot publishing | Nexus carries `-SNAPSHOT` from `main` | `maven-metadata.xml` for `jaiclaw-core/1.5.0-SNAPSHOT` returns 200 |
+| S0-06 | P1 | Snapshot publishing | Nexus carries `-SNAPSHOT` from `main` | `maven-metadata.xml` for `jaiclaw-core/2.0.0-SNAPSHOT` returns 200 |
 | S1-01…06 | P1 | `jaiclaw-spring-boot-starter`, compaction, voice, video-generation, audit, cron-manager, `TenantIsolationGuardSpec` | Starter compiles only against core, web-errors, identity and channels | §7 S1 gates; minimal consumer graph smaller (§4) |
 | S2-01…05 | P1 | `jaiclaw-examples` repository | Standalone examples built from Central | §7 S2 gates |
 | S4-01 | P2 | `jaiclaw-pipeline-studio` repository | SPA built and versioned independently against a contract artifact | §7 S4 gates |
 | S4-02 | P2 | `jaiclaw-skills-marketplace` repository | Both Claude Code plugins installable from one marketplace | §7 S4 gates |
 | S3 | — | `jaiclaw-extensions` repository | **On hold** | §8 entry criteria |
 
-**Recommended order:** S0 → S1 → `git mv` the docs server (S2-01) → release 1.5.0 (user go-ahead) → S2 → S4. S2 can build against 1.4.0 if the release slips; the examples compile against both.
+**Recommended order:** S0 → S1 → `git mv` the docs server (S2-01) → release 2.0.0 (user go-ahead) → S2 → S4. S2 can build against 1.4.0 if the release slips; the examples compile against both.
 
 Every ticket carries the hardening guide's §12 fields: baseline SHA, owner, affected code, gap, decision, implementation, regression test, rollout/rollback, acceptance measurement, evidence link.
 
@@ -114,7 +114,7 @@ Every ticket carries the hardening guide's §12 fields: baseline SHA, owner, aff
 - `scripts/check-bom-membership.sh`: non-aggregator reactor artifactIds vs `jaiclaw-bom/pom.xml` vs root `<dependencyManagement>`; allowlist `jaiclaw-bom/not-in-bom.txt` for intentionally unpublished artifacts.
 - `scripts/check-module-docs.sh`: `<module>` counts per aggregator vs the numbers in `README.md`, `docs/dev/ARCHITECTURE.md` (line 145 says "32 standalone example applications" — V, stale), `.github/workflows/build.yml:12` ("168 modules" — V, stale) and `.claude/agents/jaiclaw-maven-deployer.md`; `--fix` rewrites them.
 
-**S0-06 Snapshot path.** No workflow deploys snapshots and Nexus has never held a `1.5.0-SNAPSHOT` (A). Add a push-to-`main` `deploy` job to `build.yml` (self-hosted runner, repackage skipped). Same-machine iteration needs nothing: `./mvnw install` then the sibling on `-SNAPSHOT` resolves from `~/.m2`.
+**S0-06 Snapshot path.** No workflow deploys snapshots and Nexus has never held a `2.0.0-SNAPSHOT` (A). Add a push-to-`main` `deploy` job to `build.yml` (self-hosted runner, repackage skipped). Same-machine iteration needs nothing: `./mvnw install` then the sibling on `-SNAPSHOT` resolves from `~/.m2`.
 
 ### S1 — decouple `jaiclaw-spring-boot-starter` (no new repository)
 

@@ -31,7 +31,7 @@ import java.util.Map;
  * pipeline exists but has no executions yet, the render is returned
  * with all stages in the PENDING state.
  *
- * <p>Tenancy (SEV-063, 1.5.0): in multi-tenant mode only executions of the
+ * <p>Tenancy (SEV-063, 2.0.0): in multi-tenant mode only executions of the
  * caller's own tenant are rendered. A requested {@code execution} belonging
  * to another tenant renders exactly like an unknown one (definition only),
  * and the default "most recent" execution is the most recent one the caller

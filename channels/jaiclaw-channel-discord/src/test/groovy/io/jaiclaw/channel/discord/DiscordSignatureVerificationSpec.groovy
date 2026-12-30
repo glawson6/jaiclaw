@@ -217,7 +217,7 @@ class DiscordSignatureVerificationSpec extends Specification {
         response.statusCode.value() == 200
     }
 
-    def "verification is on by default (1.5.0, SEV-006)"() {
+    def "verification is on by default (2.0.0, SEV-006)"() {
         expect:
         DiscordConfig.builder().build().verifySignature()
         DiscordConfig.DISABLED.verifySignature()
@@ -227,7 +227,7 @@ class DiscordSignatureVerificationSpec extends Specification {
     }
 
     def "a webhook adapter built with a legacy constructor (no public key) refuses to start"() {
-        given: "before 1.5.0 this shape accepted unsigned interactions"
+        given: "before 2.0.0 this shape accepted unsigned interactions"
         def adapter = new DiscordAdapter(new DiscordConfig("bot-token", "app-id", true), dispatcher)
 
         when:

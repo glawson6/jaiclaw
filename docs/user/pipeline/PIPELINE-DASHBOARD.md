@@ -102,7 +102,7 @@ endpoint any other client would — subject to its authn/z chain +
 the `jaiclaw.pipeline.http-trigger.allowed` alias map.
 
 In multi-tenant mode that endpoint runs the pipeline as the
-**authenticated principal's tenant** (1.5.0, SEV-001). An
+**authenticated principal's tenant** (2.0.0, SEV-001). An
 `X-Tenant-Id` header or body `tenantId` that names a different
 tenant is refused with `403 {"error":"Forbidden"}` unless the
 principal holds the authority in
@@ -122,7 +122,7 @@ The agent tools (`pipeline_trigger`) and the `/mcp/pipeline` tools
 take no `tenantId` argument: they run as the calling session's or
 MCP principal's tenant, and ignore a `tenantId` sent anyway.
 
-### Execution visibility (1.5.0, SEV-063)
+### Execution visibility (2.0.0, SEV-063)
 
 In multi-tenant mode every caller-facing surface that reads the
 execution tracker shows **only the caller's own tenant's executions**:

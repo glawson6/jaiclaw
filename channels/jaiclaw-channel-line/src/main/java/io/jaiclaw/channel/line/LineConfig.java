@@ -10,7 +10,7 @@ import java.util.Set;
  * @param enabled            whether the adapter is enabled
  * @param allowedSenderIds   LINE user IDs allowed to send messages (empty = allow all)
  * @param verifySignature    verify {@code X-Line-Signature} on every webhook. On by default
- *                           (1.5.0, SEV-006/SEV-030): with it on, a request with no signature
+ *                           (2.0.0, SEV-006/SEV-030): with it on, a request with no signature
  *                           header, a bad signature, or no configured channel secret is refused.
  */
 public record LineConfig(
@@ -27,7 +27,7 @@ public record LineConfig(
     }
 
     /**
-     * Pre-1.5.0 shape. Verification is on — before 1.5.0 it was on only when a
+     * Pre-2.0.0 shape. Verification is on — before 2.0.0 it was on only when a
      * secret was configured and the request carried the header.
      */
     public LineConfig(String channelAccessToken, String channelSecret, boolean enabled,

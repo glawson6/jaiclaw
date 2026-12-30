@@ -28,7 +28,7 @@ import java.util.Optional;
  * <p>The legacy single key ({@code jaiclaw.security.api-key} or the generated
  * key) has no role and no profile, so it always lands on step 3.
  *
- * <p>1.5.0 (SEV-065).
+ * <p>2.0.0 (SEV-065).
  */
 public class ApiKeyToolProfileResolver {
 

@@ -480,7 +480,7 @@ signature is what authenticates Discord. Every interaction — the setup `PING` 
 over `X-Signature-Timestamp || body` against the application public key (Developer Portal → your
 application → General Information → **Public Key**), with a 5-minute replay window; a request with a
 missing or empty `X-Signature-Ed25519` / `X-Signature-Timestamp` header gets `401`. Verification
-(`jaiclaw.channels.discord.verify-signature`) is on by default since 1.5.0, and Interactions mode
+(`jaiclaw.channels.discord.verify-signature`) is on by default since 2.0.0, and Interactions mode
 without `jaiclaw.channels.discord.public-key` **fails startup** with a message naming that property.
 Gateway mode needs no key.
 
@@ -928,7 +928,7 @@ The gateway protects `/api/chat` and `/mcp/**` endpoints with API key authentica
 | `jwt` | Requests must include a valid JWT `Authorization: Bearer <token>` header |
 | `none` | No authentication — **local demos only**. WARN banner at startup; refused on a non-loopback bind unless `jaiclaw.security.allow-none-on-public-bind=true`; refused outright when `jaiclaw.security.production=true` |
 
-**1.5.0:** `jaiclaw-spring-boot-starter` depends on `jaiclaw-security`, so every
+**2.0.0:** `jaiclaw-spring-boot-starter` depends on `jaiclaw-security`, so every
 servlet web app built on the starter (not only the gateway app) gets `api-key`
 mode unless it configures another. Non-web apps (shell, CLI, batch pipelines)
 install no filter chain. Set `jaiclaw.security.production=true` in production
@@ -976,16 +976,16 @@ SPRING_PROFILES_ACTIVE=security-hardened ./start.sh local
 |------|---------|-------------|
 | `jaiclaw.channels.slack.verify-signature` | `false` | HMAC-SHA256 verification of Slack webhook signatures with replay protection. **1.3.0:** with the flag on and `signing-secret` blank, every webhook is rejected (401) instead of silently accepted |
 | `jaiclaw.channels.telegram.verify-webhook` | `false` | `X-Telegram-Bot-Api-Secret-Token` header verification on inbound webhooks. **1.3.0:** blank `webhook-secret-token` rejects, as above |
-| `jaiclaw.channels.discord.verify-signature` + `public-key` | `true` (since 1.5.0) | **1.3.0.** Ed25519 verification of Discord interaction signatures over `timestamp || body`, with a 5-minute replay window; a missing or empty signature header is rejected. **1.5.0:** on by default — an enabled Interactions-mode channel (`use-gateway=false`) with a blank `public-key` fails startup naming the property; Gateway mode needs no key; `false` logs a WARN |
+| `jaiclaw.channels.discord.verify-signature` + `public-key` | `true` (since 2.0.0) | **1.3.0.** Ed25519 verification of Discord interaction signatures over `timestamp || body`, with a 5-minute replay window; a missing or empty signature header is rejected. **2.0.0:** on by default — an enabled Interactions-mode channel (`use-gateway=false`) with a blank `public-key` fails startup naming the property; Gateway mode needs no key; `false` logs a WARN |
 | `jaiclaw.channels.telegram.mask-bot-token` | `true` | Use SHA-256 hash prefix of bot token as accountId in session keys. Session keys are logged at INFO, so turning this off writes the bot token into the logs |
 | `jaiclaw.tools.web.ssrf-protection` | `false` | Block WebFetchTool requests to private/internal/link-local IPs |
 | `jaiclaw.tools.code.workspace-boundary` | `false` | Path traversal protection in FileEditTool, GrepTool, GlobTool |
 | `jaiclaw.security.timing-safe-api-key` | `false` | Constant-time API key comparison via `MessageDigest.isEqual()` |
 | `jaiclaw.gateway.admin.estop.endpoint-enabled` + `role` | `false` / blank | **1.3.0.** `/actuator/jaiclaw-estop` is off by default; its POST is role-guarded and a blank role **denies**. `bin/jaiclaw pause\|resume` needs no HTTP surface |
 
-Two related 1.3.0 behaviours that are not flags: a tool floored to `PROMPT_ALWAYS` with no `ToolApprovalHandler` registered is **denied**, not executed (opt in to the chat handler with `jaiclaw.approval.chat.enabled=true` — see [BUDGETS-AND-GUARDS.md](BUDGETS-AND-GUARDS.md)), and — since 1.5.0 — `jaiclaw.security.default-tool-profile` defaults to `MINIMAL` (it was `FULL` through 1.4.x). The request profile bounds the agent's configured tool set, so gateway, channel, pipeline and Camel traffic without an authenticated profile sees only `MINIMAL` tools. Setting it to `FULL` restores the old behaviour and logs a WARN.
+Two related 1.3.0 behaviours that are not flags: a tool floored to `PROMPT_ALWAYS` with no `ToolApprovalHandler` registered is **denied**, not executed (opt in to the chat handler with `jaiclaw.approval.chat.enabled=true` — see [BUDGETS-AND-GUARDS.md](BUDGETS-AND-GUARDS.md)), and — since 2.0.0 — `jaiclaw.security.default-tool-profile` defaults to `MINIMAL` (it was `FULL` through 1.4.x). The request profile bounds the agent's configured tool set, so gateway, channel, pipeline and Camel traffic without an authenticated profile sees only `MINIMAL` tools. Setting it to `FULL` restores the old behaviour and logs a WARN.
 
-### Command execution (1.5.0)
+### Command execution (2.0.0)
 
 | Property | Default | Description |
 |----------|---------|-------------|
@@ -1778,7 +1778,7 @@ Token usage is also recorded on each `AssistantMessage` in the session via the `
 | `DISCORD_BOT_TOKEN` | For Discord | Discord bot token |
 | `DISCORD_APPLICATION_ID` | For Discord webhook | Discord application ID (webhook mode only) |
 | `DISCORD_USE_GATEWAY` | No | Set to `true` for Gateway WebSocket mode |
-| `DISCORD_PUBLIC_KEY` | For Discord webhook | Application public key (hex); required in Interactions mode since 1.5.0 (startup fails without it) |
+| `DISCORD_PUBLIC_KEY` | For Discord webhook | Application public key (hex); required in Interactions mode since 2.0.0 (startup fails without it) |
 | `DISCORD_VERIFY_SIGNATURE` | No | Interaction signature verification (default: `true`) |
 | `EMAIL_IMAP_HOST` | For Email | IMAP server hostname |
 | `EMAIL_SMTP_HOST` | For Email | SMTP server hostname |

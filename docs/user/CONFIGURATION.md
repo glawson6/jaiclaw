@@ -188,7 +188,7 @@ jaiclaw:
       bot-token: ${SLACK_BOT_TOKEN}
       app-token: ${SLACK_APP_TOKEN}        # for socket-mode
       socket-mode: true
-      verify-signature: true              # HMAC check — default true since 1.5.0
+      verify-signature: true              # HMAC check — default true since 2.0.0
 
 spring:
   ai:
@@ -314,7 +314,7 @@ individual hardening flags — in [OPERATIONS.md § Security](OPERATIONS.md#secu
 
 Every `POST /webhook/{channelId}` message runs at `WEBHOOK_SAFE`. A channel can raise that for
 messages that passed its signature verification **and** came from a sender on its non-empty
-allow-list (opt-in, 1.5.0; Telegram only today):
+allow-list (opt-in, 2.0.0; Telegram only today):
 
 ```yaml
 jaiclaw:

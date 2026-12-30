@@ -98,7 +98,7 @@ public record PipelineProperties(
      *                 the body's {@code tenantId}. Only consulted in multi-tenant
      *                 mode. Matches the bare value or its {@code ROLE_}-prefixed
      *                 form. Default: blank — nobody may override, and a request
-     *                 naming a foreign tenant gets 403 (SEV-001, 1.5.0).
+     *                 naming a foreign tenant gets 403 (SEV-001, 2.0.0).
      */
     public record HttpTriggerProperties(
             boolean enabled,

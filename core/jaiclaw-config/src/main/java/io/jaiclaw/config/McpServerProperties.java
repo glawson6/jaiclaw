@@ -38,7 +38,7 @@ public record McpServerProperties(Map<String, McpServerEntry> servers) {
      *                      (nullable — no prefix). Used by {@code jaiclaw-mcp-client}.
      * @param tools         allow-list of remote tool names (exact, un-prefixed) that
      *                      are exposed anywhere — to the agent bridge and to the
-     *                      gateway route. <b>Empty exposes nothing</b> (since 1.5.0);
+     *                      gateway route. <b>Empty exposes nothing</b> (since 2.0.0);
      *                      {@code ["*"]} is the explicit opt-in to every tool the
      *                      server offers
      * @param exposeToAgent whether this server's tools are registered in the agent's
@@ -107,7 +107,7 @@ public record McpServerProperties(Map<String, McpServerEntry> servers) {
         }
 
         /**
-         * Programmatic factory with the pre-1.5.0 seven fields; the agent-bridge
+         * Programmatic factory with the pre-2.0.0 seven fields; the agent-bridge
          * fields take their defaults (no prefix, no tools allow-listed, not exposed
          * to the agent or the gateway, default profiles, no tenants). A static factory rather than a constructor
          * overload: the canonical constructor must stay the only public one, or

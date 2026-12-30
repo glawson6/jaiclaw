@@ -38,7 +38,7 @@ import java.util.Map;
  * should reconnect on browser-level errors via {@code EventSource}'s
  * built-in auto-retry.
  *
- * <p>Tenancy (SEV-063, 1.5.0): in multi-tenant mode both streams — the
+ * <p>Tenancy (SEV-063, 2.0.0): in multi-tenant mode both streams — the
  * snapshot's {@code recentExecutions} and every live event — carry only the
  * subscriber's own tenant's executions. See {@link PipelineEventBroadcaster}.
  */

@@ -159,7 +159,7 @@ public enum ComplianceProfile {
      * @return true when this profile narrows
      * {@code jaiclaw.security.default-tool-profile} to {@code MINIMAL} by
      * default (SOC2). The framework default was the fail-open {@code FULL}
-     * through 1.4.x and is {@code MINIMAL} since 1.5.0, so this now matters
+     * through 1.4.x and is {@code MINIMAL} since 2.0.0, so this now matters
      * only as evidence (and against an explicit FULL elsewhere) — see SOC 2 CC6.3.
      */
     public boolean requiresHardenedToolProfile() {

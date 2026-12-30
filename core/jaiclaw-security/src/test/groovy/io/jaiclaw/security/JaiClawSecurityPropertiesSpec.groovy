@@ -217,7 +217,7 @@ class JaiClawSecurityPropertiesSpec extends Specification {
         props.rateLimit().skipPaths() == ["/api/health"]
     }
 
-    // --- 1.5.0: default-tool-profile flipped FULL -> MINIMAL (SEV-003) ---
+    // --- 2.0.0: default-tool-profile flipped FULL -> MINIMAL (SEV-003) ---
 
     def "default-tool-profile defaults to MINIMAL when unset"() {
         when:
@@ -270,7 +270,7 @@ class JaiClawSecurityPropertiesSpec extends Specification {
 
     // Boot 4 record-binder trap: a second public constructor on a @ConfigurationProperties
     // record (or a nested record) lets the binder pick it and ignore every bound value. That
-    // left jaiclaw.security.jwt.* and role-mapping.* unbound before 1.5.0 (SEV-066).
+    // left jaiclaw.security.jwt.* and role-mapping.* unbound before 2.0.0 (SEV-066).
     def "#type.simpleName has exactly one public constructor"() {
         expect:
         type.constructors.size() == 1

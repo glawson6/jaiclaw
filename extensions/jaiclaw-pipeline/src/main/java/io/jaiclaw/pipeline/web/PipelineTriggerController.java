@@ -42,14 +42,14 @@ import java.util.Map;
  * record use the actuator endpoint.
  *
  * <p>Authentication is delegated to the Spring Security filter chain.
- * The one in-method check is tenancy (SEV-001, 1.5.0): in multi-tenant
+ * The one in-method check is tenancy (SEV-001, 2.0.0): in multi-tenant
  * mode the pipeline runs as the authenticated principal's tenant, and a
  * caller-supplied {@code X-Tenant-Id} / body {@code tenantId} naming a
  * different tenant is refused with 403 unless the principal holds
  * {@code jaiclaw.pipeline.http-trigger.tenant-override-role}. See
  * {@link PipelineTriggerTenantPolicy}. Single-tenant mode is unchanged.
  *
- * <p>Status lookups are tenant-scoped too (SEV-063, 1.5.0): in multi-tenant
+ * <p>Status lookups are tenant-scoped too (SEV-063, 2.0.0): in multi-tenant
  * mode {@code GET /status/{executionId}} answers only for an execution of the
  * caller's own tenant. Another tenant's execution, or one recorded with no
  * tenant, gets the same 404 as an unknown id. See {@link ExecutionVisibility}.

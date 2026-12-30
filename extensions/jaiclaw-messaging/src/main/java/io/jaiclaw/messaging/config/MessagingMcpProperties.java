@@ -16,7 +16,7 @@ import java.util.Map;
  * <h2>Channel allow-list</h2>
  * <ul>
  *   <li><b>Single-tenant mode</b> — {@code allowed-channels} lists the channel ids MCP
- *       callers may send through. <b>Empty means none</b> (before 1.5.0 empty meant all).
+ *       callers may send through. <b>Empty means none</b> (before 2.0.0 empty meant all).
  *       {@code allowed-peers} optionally narrows a channel to specific recipients:
  *       {@code allowed-peers.telegram: ["12345"]}. A channel with no entry there allows
  *       any recipient.</li>

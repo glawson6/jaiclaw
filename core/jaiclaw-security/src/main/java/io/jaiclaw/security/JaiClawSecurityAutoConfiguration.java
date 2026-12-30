@@ -45,7 +45,7 @@ import java.util.Set;
  *       when {@code jaiclaw.security.production=true})</li>
  * </ul>
  *
- * <p>Since 1.5.0 {@code jaiclaw-spring-boot-starter} depends on this module
+ * <p>Since 2.0.0 {@code jaiclaw-spring-boot-starter} depends on this module
  * unconditionally, so every servlet web application built on the starter is
  * protected by api-key authentication unless it opts into another mode. The
  * configuration is limited to servlet web applications — it installs servlet
@@ -320,7 +320,7 @@ public class JaiClawSecurityAutoConfiguration {
                     properties.timingSafeApiKey(),
                     properties.apiKeyFilter().skipPaths(),
                     environment.getProperty("jaiclaw.tenant.tenant-header", "X-Tenant-Id"));
-            // Before 1.5.0 (SEV-065) every key fell back to the global default,
+            // Before 2.0.0 (SEV-065) every key fell back to the global default,
             // so one key needing FULL forced FULL on every caller.
             filter.setToolProfileResolver(toolProfileResolver);
             return filter;
@@ -477,7 +477,7 @@ public class JaiClawSecurityAutoConfiguration {
          */
         @PostConstruct
         void verifyBindAddress() {
-            // 1.5.0: an explicit production flag refuses mode=none outright —
+            // 2.0.0: an explicit production flag refuses mode=none outright —
             // no bind address or waiver makes an unauthenticated production
             // deployment acceptable.
             if (env.getProperty(PRODUCTION_PROPERTY, Boolean.class, false)) {

@@ -1,6 +1,6 @@
-# Migrating to JaiClaw 1.5
+# Migrating to JaiClaw 2.0
 
-1.5.0 closes the eight HIGH findings that had been open since the 2026-11-16 security review.
+2.0.0 closes the eight HIGH findings that had been open since the 2026-11-16 security review.
 Most of them were unsafe defaults, so several defaults change. Each section below says what
 changed, who is affected, and the one-line way to keep the old behaviour where one exists.
 Single-tenant apps that already ran with API keys and narrow tool sets are mostly unaffected.
@@ -17,7 +17,7 @@ Check these first:
 
 **What changed.** `jaiclaw.security.default-tool-profile` defaults to `MINIMAL` (was `FULL`). More
 importantly, the caller's tool profile is now *enforced*: the tools offered to the model are the
-agent's configured tools intersected with the request's profile. Before 1.5.0 the request profile
+agent's configured tools intersected with the request's profile. Before 2.0.0 the request profile
 was carried but never applied, so the default, the JWT/OIDC role mapping and the webhook
 `WEBHOOK_SAFE` clamp did not actually limit anything.
 
@@ -53,7 +53,7 @@ jaiclaw:
 Keys without `tool-profile` use `jaiclaw.security.role-mapping.role-to-profile` for their role, then
 the default.
 
-**Role mappings and `jwt.*` now bind.** Before 1.5.0 `jaiclaw.security.role-mapping.*` and
+**Role mappings and `jwt.*` now bind.** Before 2.0.0 `jaiclaw.security.role-mapping.*` and
 `jaiclaw.security.jwt.*` were silently ignored on the Spring Boot 4 line (a record-binder defect), so
 `mode: jwt` could not start and every JWT caller got the default profile. If you have a role mapping
 configured, it takes effect now: review it.
@@ -174,7 +174,7 @@ non-anonymous caller; under `mode: none` every call returns `Not authenticated`.
 | `stdio.principal` / `stdio.tenant-id` / `stdio.roles` | blank / blank / `[]` | identity for `--stdio` |
 
 Broadcasts are all-or-nothing. `agent_chat` sessions are keyed by principal, so sessions keyed by
-`peerId` before 1.5.0 are not resumed. Error texts are generic.
+`peerId` before 2.0.0 are not resumed. Error texts are generic.
 
 ## 8. Remote MCP servers: explicit allow-list and exposure
 

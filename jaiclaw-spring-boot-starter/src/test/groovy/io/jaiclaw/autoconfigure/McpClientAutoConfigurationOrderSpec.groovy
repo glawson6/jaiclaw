@@ -7,7 +7,7 @@ import spock.lang.Specification
 
 /**
  * McpServerRegistry / McpServerConfigBootstrap moved from the gateway auto-config to
- * jaiclaw-mcp-client in 1.5.0. The gateway's @ConditionalOnBean(McpServerRegistry)
+ * jaiclaw-mcp-client in 2.0.0. The gateway's @ConditionalOnBean(McpServerRegistry)
  * beans (McpController, McpSseServerController, TenantMcpServerRegistry) only match
  * if the MCP client auto-config is processed first.
  */

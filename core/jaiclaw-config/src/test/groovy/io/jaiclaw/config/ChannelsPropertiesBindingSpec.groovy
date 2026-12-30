@@ -36,7 +36,7 @@ class ChannelsPropertiesBindingSpec extends Specification {
         t.rateLimit() == 10
         t.httpClient() == "jdk"
         t.pollingStrategy() == "native"
-        t.verifyWebhook()   // on by default since 1.5.0 (SEV-006)
+        t.verifyWebhook()   // on by default since 2.0.0 (SEV-006)
         t.maskBotToken()
         t.webhookUrl() == null
         t.allowedUserIds().isEmpty()

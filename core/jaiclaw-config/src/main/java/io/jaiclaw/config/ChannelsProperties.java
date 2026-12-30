@@ -82,7 +82,7 @@ public record ChannelsProperties(
             String webhookUrl,
             String allowedUsers,
             int pollingTimeoutSeconds,
-            // On by default (1.5.0, SEV-006): /webhook/** is permitAll, so the secret
+            // On by default (2.0.0, SEV-006): /webhook/** is permitAll, so the secret
             // token is the only thing authenticating Telegram. Webhook mode (webhook-url
             // set) with no webhook-secret-token fails startup; polling mode needs none.
             @DefaultValue("true") boolean verifyWebhook,
@@ -320,7 +320,7 @@ public record ChannelsProperties(
             String signingSecret,
             String appToken,
             String allowedSenders,
-            // On by default (1.5.0, SEV-006): /webhook/** is permitAll, so the signing
+            // On by default (2.0.0, SEV-006): /webhook/** is permitAll, so the signing
             // secret is the only thing authenticating Slack. Events API mode (no app-token)
             // with no signing-secret fails startup; Socket Mode needs none.
             @DefaultValue("true") boolean verifySignature
@@ -381,7 +381,7 @@ public record ChannelsProperties(
             boolean useGateway,
             String allowedSenders,
             String publicKey,
-            // On by default (1.5.0, SEV-006): /webhook/** is permitAll, so the Ed25519
+            // On by default (2.0.0, SEV-006): /webhook/** is permitAll, so the Ed25519
             // signature is the only thing authenticating Discord Interactions. Interactions
             // webhook mode (use-gateway=false) with no public-key fails startup; Gateway
             // WebSocket mode receives no webhooks and needs none.
@@ -541,7 +541,7 @@ public record ChannelsProperties(
             String channelAccessToken,
             String channelSecret,
             String allowedSenders,
-            // On by default (1.5.0, SEV-006/SEV-030): LINE is webhook-only, so an enabled
+            // On by default (2.0.0, SEV-006/SEV-030): LINE is webhook-only, so an enabled
             // LINE channel with no channel-secret fails startup, and a request without an
             // X-Line-Signature header is refused instead of skipping verification.
             @DefaultValue("true") boolean verifySignature

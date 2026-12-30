@@ -35,7 +35,7 @@ public record DiscordConfig(
      * so overloads are safe here — the Boot 4 one-constructor rule applies to the
      * binder-facing {@code ChannelsProperties.DiscordProperties} instead.
      *
-     * <p>Verification is <strong>on</strong> since 1.5.0 (SEV-006); before 1.5.0 this
+     * <p>Verification is <strong>on</strong> since 2.0.0 (SEV-006); before 2.0.0 this
      * overload turned it off. It has nowhere to take the public key, so in Interactions
      * webhook mode ({@code useGateway=false}) the adapter refuses to start — use the
      * canonical constructor or {@link #builder()} to supply {@code publicKey}, or turn
@@ -65,7 +65,7 @@ public record DiscordConfig(
 
     /**
      * Backwards-compatible 3-arg constructor (webhook mode). Verification on, no public
-     * key — the adapter refuses to start until one is supplied (1.5.0, SEV-006).
+     * key — the adapter refuses to start until one is supplied (2.0.0, SEV-006).
      */
     public DiscordConfig(String botToken, String applicationId, boolean enabled) {
         this(botToken, applicationId, enabled, false, Set.of());
@@ -73,7 +73,7 @@ public record DiscordConfig(
 
     /**
      * Backwards-compatible 4-arg constructor. Verification on, no public key — fine for
-     * Gateway mode; in webhook mode the adapter refuses to start (1.5.0, SEV-006).
+     * Gateway mode; in webhook mode the adapter refuses to start (2.0.0, SEV-006).
      */
     public DiscordConfig(String botToken, String applicationId, boolean enabled, boolean useGateway) {
         this(botToken, applicationId, enabled, useGateway, Set.of());
@@ -99,7 +99,7 @@ public record DiscordConfig(
         private boolean useGateway;
         private Set<String> allowedSenderIds;
         private String publicKey;
-        /** On by default (1.5.0, SEV-006), matching {@code jaiclaw.channels.discord.verify-signature}. */
+        /** On by default (2.0.0, SEV-006), matching {@code jaiclaw.channels.discord.verify-signature}. */
         private boolean verifySignature = true;
 
         public Builder botToken(String botToken) { this.botToken = botToken; return this; }

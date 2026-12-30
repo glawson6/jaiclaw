@@ -167,7 +167,7 @@ public class JaiClawToolsAutoConfiguration {
         if (KubectlPolicyConfig.POLICY_UNRESTRICTED.equals(config.policy())) {
             log.warn("jaiclaw.tools.exec.kubectl.policy=unrestricted — kubectl_exec may run any verb "
                     + "(delete, apply, exec, ...) with the process's kubeconfig. The default is "
-                    + "read-only since 1.5.0.");
+                    + "read-only since 2.0.0.");
         }
         return config;
     }

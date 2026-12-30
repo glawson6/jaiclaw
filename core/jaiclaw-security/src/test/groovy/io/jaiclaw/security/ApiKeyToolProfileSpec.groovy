@@ -26,9 +26,9 @@ import spock.lang.Unroll
 import java.nio.file.Path
 
 /**
- * SEV-065 (1.5.0): a tool profile per API key.
+ * SEV-065 (2.0.0): a tool profile per API key.
  *
- * <p>Before 1.5.0 every key authenticated with no profile, so one key that needed
+ * <p>Before 2.0.0 every key authenticated with no profile, so one key that needed
  * FULL forced jaiclaw.security.default-tool-profile to FULL for every caller.
  */
 class ApiKeyToolProfileSpec extends Specification {
@@ -287,7 +287,7 @@ class ApiKeyToolProfileSpec extends Specification {
         holderDuringChain == null
     }
 
-    def "without a resolver the filter behaves as before 1.5.0 — no profile on any key"() {
+    def "without a resolver the filter behaves as before 2.0.0 — no profile on any key"() {
         given:
         ApiKeyAuthenticationFilter filter = new ApiKeyAuthenticationFilter(
                 null, configuredStore(), new TenantGuard(TenantProperties.DEFAULT), true, null, "X-Tenant-Id")

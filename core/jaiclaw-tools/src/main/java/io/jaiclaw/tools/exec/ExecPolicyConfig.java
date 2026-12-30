@@ -9,7 +9,7 @@ import java.util.List;
  * @param allowedCommands  commands allowed when policy is "allowlist" (matched by first token)
  * @param blockedPatterns  substrings always blocked (even in unrestricted mode)
  * @param maxTimeout       ceiling in seconds for command execution (default 300)
- * @param allowShellSyntax when {@code false} (default since 1.5.0) {@code shell_exec} splits the
+ * @param allowShellSyntax when {@code false} (default since 2.0.0) {@code shell_exec} splits the
  *                         command into an argument list and executes it directly, without a
  *                         shell; pipes, redirects, command chaining, substitution, variable
  *                         expansion and globbing are refused. When {@code true} the command
@@ -31,7 +31,7 @@ public record ExecPolicyConfig(
     }
 
     /**
-     * Pre-1.5.0 shape. Shell syntax stays disabled — direct (argv) execution.
+     * Pre-2.0.0 shape. Shell syntax stays disabled — direct (argv) execution.
      */
     public ExecPolicyConfig(String policy, List<String> allowedCommands,
                             List<String> blockedPatterns, int maxTimeout) {

@@ -287,10 +287,10 @@ jaiclaw:
 | `POST /drafts/{id}/test-run` | `author` |
 
 The roles default to blank. A blank role means **any authenticated
-principal** — never "anyone". Since 1.5.0 (SEV-005) the check always
+principal** — never "anyone". Since 2.0.0 (SEV-005) the check always
 consults the `SecurityContext` first: no principal, an unauthenticated
 token, or an `AnonymousAuthenticationToken` is denied whatever the role
-config. Before 1.5.0 a blank role returned `true` before looking at the
+config. Before 2.0.0 a blank role returned `true` before looking at the
 caller, so anonymous callers could deploy routes.
 
 | Setup | Result |

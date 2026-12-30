@@ -98,7 +98,7 @@ SLACK_APP_TOKEN=xapp-...
 DISCORD_BOT_TOKEN=...
 DISCORD_USE_GATEWAY=true
 ```
-Interactions webhook mode (`DISCORD_USE_GATEWAY=false`) also needs `DISCORD_PUBLIC_KEY` — since 1.5.0
+Interactions webhook mode (`DISCORD_USE_GATEWAY=false`) also needs `DISCORD_PUBLIC_KEY` — since 2.0.0
 startup fails without it.
 
 ## Commands

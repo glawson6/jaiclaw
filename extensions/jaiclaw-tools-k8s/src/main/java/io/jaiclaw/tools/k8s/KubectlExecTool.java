@@ -28,7 +28,7 @@ import java.util.concurrent.TimeUnit;
  * <p>The tool description instructs the LLM to prefer built-in k8s_* tools and warn
  * users before running mutating commands.
  *
- * <p>Since 1.5.0 the command is parsed into an argument vector and kubectl is executed
+ * <p>Since 2.0.0 the command is parsed into an argument vector and kubectl is executed
  * directly — never through {@code sh -c} — so the policy check sees exactly what runs.
  * The default policy is {@code read-only} ({@code jaiclaw.tools.exec.kubectl.policy});
  * {@code unrestricted} is an explicit opt-in.

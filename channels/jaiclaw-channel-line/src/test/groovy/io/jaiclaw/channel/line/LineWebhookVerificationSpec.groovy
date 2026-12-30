@@ -8,7 +8,7 @@ import javax.crypto.spec.SecretKeySpec
 import java.net.http.HttpClient
 
 /**
- * SEV-006 / SEV-030: before 1.5.0 LINE verified the signature only when a channel
+ * SEV-006 / SEV-030: before 2.0.0 LINE verified the signature only when a channel
  * secret was configured <em>and</em> the request carried {@code X-Line-Signature},
  * so a forged request simply omitted the header. With verification on (the
  * default) a missing header, a bad signature and a missing secret all drop the

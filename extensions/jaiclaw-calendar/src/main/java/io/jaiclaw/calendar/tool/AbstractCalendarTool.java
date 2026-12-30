@@ -22,8 +22,8 @@ import java.util.Map;
 /**
  * Base class for calendar tools providing common helpers.
  *
- * <p><b>Tenant (SEV-002, 1.5.0).</b> Calendar tools act on the tenant of the
- * agent session that called them, never on one the model names. Before 1.5.0
+ * <p><b>Tenant (SEV-002, 2.0.0).</b> Calendar tools act on the tenant of the
+ * agent session that called them, never on one the model names. Before 2.0.0
  * a {@code tenantId} tool argument was used verbatim, so a prompt-injected
  * message could read, create or delete another tenant's events. Now:
  * <ul>
@@ -37,7 +37,7 @@ import java.util.Map;
  * The MCP surface ({@code CalendarMcpToolProvider}) is separate and already
  * validates its argument against the caller's {@code TenantContext}.
  *
- * <p><b>Tool profiles (1.5.0).</b> The definition a subclass passes is re-tagged
+ * <p><b>Tool profiles (2.0.0).</b> The definition a subclass passes is re-tagged
  * by {@link CalendarToolProfiles#withProfiles(ToolDefinition)}: read tools are
  * visible from {@code MINIMAL} up, write tools from {@code MESSAGING} up, and a
  * name it does not know stays {@code FULL}-only. Subclasses keep using the

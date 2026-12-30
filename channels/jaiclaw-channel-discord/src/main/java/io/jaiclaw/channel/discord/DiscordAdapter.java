@@ -125,7 +125,7 @@ public class DiscordAdapter extends AbstractChannelAdapter {
             if (!config.verifySignature()) {
                 log.warn("Discord adapter started in WEBHOOK mode WITHOUT signature "
                         + "verification — the interactions endpoint accepts unsigned requests "
-                        + "from any caller. Verification is on by default since 1.5.0; remove "
+                        + "from any caller. Verification is on by default since 2.0.0; remove "
                         + "jaiclaw.channels.discord.verify-signature=false and set public-key to verify.");
             }
             webhookDispatcher.register("discord", this::handleWebhook);
@@ -476,7 +476,7 @@ public class DiscordAdapter extends AbstractChannelAdapter {
         String signature = header(headers, "x-signature-ed25519");
         String timestamp = header(headers, "x-signature-timestamp");
         // A missing OR empty header is a refusal, never a reason to skip the check
-        // (1.5.0, SEV-006 — the LINE adapter used to skip on an absent header).
+        // (2.0.0, SEV-006 — the LINE adapter used to skip on an absent header).
         if (signature == null || signature.isBlank() || timestamp == null || timestamp.isBlank()) {
             log.warn("Discord interaction rejected: X-Signature-Ed25519 / X-Signature-Timestamp header missing or empty");
             return false;

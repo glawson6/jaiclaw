@@ -120,7 +120,7 @@ TELEGRAM_WEBHOOK_SECRET_TOKEN=$(openssl rand -hex 32)
 `/webhook/**` is reachable without a JaiClaw credential (Telegram cannot present one), so the
 secret token is what authenticates Telegram. JaiClaw registers it with Telegram as `secret_token`
 and rejects any webhook whose `X-Telegram-Bot-Api-Secret-Token` header does not match.
-Verification (`jaiclaw.channels.telegram.verify-webhook`) is on by default since 1.5.0, and
+Verification (`jaiclaw.channels.telegram.verify-webhook`) is on by default since 2.0.0, and
 webhook mode without `jaiclaw.channels.telegram.webhook-secret-token` **fails startup** with a
 message naming that property. Polling mode needs no secret.
 
@@ -276,7 +276,7 @@ Add this to `docker-compose/.env` alongside your bot token, or export it as an e
 
 Messages from users not on the list are silently dropped. Leave the variable blank or unset to allow everyone.
 
-### Let allow-listed users act on their replies (webhook mode, 1.5.0)
+### Let allow-listed users act on their replies (webhook mode, 2.0.0)
 
 Every message that arrives on `POST /webhook/telegram` runs with the `WEBHOOK_SAFE` tool profile:
 read-only tools, nothing that writes. That keeps a forged or stolen webhook from doing damage, but it
@@ -302,7 +302,7 @@ jaiclaw:
 
 | Property | Default | Meaning |
 |---|---|---|
-| `jaiclaw.gateway.webhook.verified-sender-tool-profiles.<channelId>` | unset | Tool profile for a *verified, allow-listed* webhook sender on that channel. Unset keeps `WEBHOOK_SAFE` for everyone (the pre-1.5.0 behaviour). Must be above `WEBHOOK_SAFE`. |
+| `jaiclaw.gateway.webhook.verified-sender-tool-profiles.<channelId>` | unset | Tool profile for a *verified, allow-listed* webhook sender on that channel. Unset keeps `WEBHOOK_SAFE` for everyone (the pre-2.0.0 behaviour). Must be above `WEBHOOK_SAFE`. |
 | `jaiclaw.gateway.webhook.allow-privileged-verified-sender-profiles` | `false` | Required to configure `CODING` or `FULL` above. Without it startup fails. |
 
 A message gets the configured profile only when all of these hold; otherwise it keeps `WEBHOOK_SAFE`:

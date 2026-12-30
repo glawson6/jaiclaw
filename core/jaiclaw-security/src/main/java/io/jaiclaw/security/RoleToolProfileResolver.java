@@ -47,7 +47,7 @@ public class RoleToolProfileResolver {
      * fallback (an API key falls back to
      * {@code jaiclaw.security.default-tool-profile}) can apply its own.
      *
-     * @since 1.5.0
+     * @since 2.0.0
      */
     public Optional<ToolProfile> mapped(List<String> roles) {
         if (roles == null || roles.isEmpty()) {

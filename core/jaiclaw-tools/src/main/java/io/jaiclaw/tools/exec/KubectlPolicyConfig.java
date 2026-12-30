@@ -5,7 +5,7 @@ import java.util.List;
 /**
  * Configuration for the kubectl execution policy. Pure Java — no Spring dependency.
  *
- * @param policy       "read-only" (default since 1.5.0), "allowlist", or "unrestricted"
+ * @param policy       "read-only" (default since 2.0.0), "allowlist", or "unrestricted"
  *                     (the 1.4.x default — now an explicit opt-in). A null or blank value
  *                     means "read-only".
  * @param allowedVerbs verbs allowed when policy is "allowlist"

@@ -52,7 +52,7 @@ public record ToolsProperties(
      * {@code jaiclaw.tools.exec.*}.
      *
      * @param allowShellSyntax {@code jaiclaw.tools.exec.allow-shell-syntax} (default
-     *                         {@code false} since 1.5.0). When false, {@code shell_exec}
+     *                         {@code false} since 2.0.0). When false, {@code shell_exec}
      *                         splits the command into arguments and runs the program
      *                         directly — no pipes, redirects, chaining, substitution,
      *                         expansion or globbing. When true it runs the command
@@ -89,7 +89,7 @@ public record ToolsProperties(
     /**
      * {@code jaiclaw.tools.exec.kubectl.*}.
      *
-     * @param policy {@code read-only} (default since 1.5.0 — get, describe, logs, top,
+     * @param policy {@code read-only} (default since 2.0.0 — get, describe, logs, top,
      *               explain, api-resources, api-versions, version, and
      *               {@code config current-context|get-contexts|get-clusters|view}),
      *               {@code allowlist} (only {@code allowed-verbs}), or

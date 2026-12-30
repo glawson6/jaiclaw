@@ -179,7 +179,7 @@ relevant.
 `FULL` is the catch-all — a `FULL`-profile agent sees every tool
 regardless of its own profile tags. Anything else is filtered.
 
-Two profiles apply to every run (1.5.0+): the agent's configured profile
+Two profiles apply to every run (2.0.0+): the agent's configured profile
 (`jaiclaw.agent.agents.<id>.tools.profile`) and the **request** profile — the
 caller's JWT/OIDC role or scope mapping, the API key's `tool-profile` or mapped
 role, `WEBHOOK_SAFE` on `/webhook/**`, or

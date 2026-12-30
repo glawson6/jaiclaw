@@ -58,7 +58,7 @@ public class GatewayService implements ChannelMessageHandler {
     /**
      * Profile used when no authentication filter established one. Configured via
      * {@code jaiclaw.security.default-tool-profile}; defaults to {@code MINIMAL}
-     * since 1.5.0 (it was the fail-open {@code FULL} through 1.4.x).
+     * since 2.0.0 (it was the fail-open {@code FULL} through 1.4.x).
      */
     private ToolProfile defaultToolProfile = ToolProfile.MINIMAL;
     private final TenantAgentConfigService tenantAgentConfigService;
@@ -101,7 +101,7 @@ public class GatewayService implements ChannelMessageHandler {
     /**
      * Sets the profile used when no authentication filter established one.
      *
-     * <p>Defaults to {@link ToolProfile#MINIMAL} since 1.5.0 — fail-<em>closed</em>.
+     * <p>Defaults to {@link ToolProfile#MINIMAL} since 2.0.0 — fail-<em>closed</em>.
      * Through 1.4.x the default was {@link ToolProfile#FULL}; deployments that
      * relied on it must set {@code jaiclaw.security.default-tool-profile: FULL}
      * explicitly (or, better, give each API key / token a profile of its own).

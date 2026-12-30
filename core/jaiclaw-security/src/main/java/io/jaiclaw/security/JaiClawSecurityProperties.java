@@ -45,7 +45,7 @@ public record JaiClawSecurityProperties(
      * {@code @ConfigurationProperties} record lets Spring Boot 4's binder pick it
      * and silently ignore every bound value (the trap that left
      * {@code jaiclaw.security.jwt.*} and {@code role-mapping.*} unbound before
-     * 1.5.0). Use {@link #defaults()}.
+     * 2.0.0). Use {@link #defaults()}.
      */
     @SuppressWarnings("unused")
     private JaiClawSecurityProperties() {
@@ -131,7 +131,7 @@ public record JaiClawSecurityProperties(
         if (apiKeyFilter == null) apiKeyFilter = ApiKeyFilterProperties.defaults();
         apiKeys = apiKeys == null ? List.of() : List.copyOf(apiKeys);
         if (defaultToolProfile == null || defaultToolProfile.isBlank()) {
-            // MINIMAL since 1.5.0. 1.2.0–1.4.x defaulted to the fail-open FULL;
+            // MINIMAL since 2.0.0. 1.2.0–1.4.x defaulted to the fail-open FULL;
             // 1.3.0 retagged the read-only tools so MINIMAL is a usable working
             // set. See SECURITY.md and docs/dev/TENANT-RESOLUTION-REMEDIATION.md.
             defaultToolProfile = DEFAULT_TOOL_PROFILE;
@@ -141,7 +141,7 @@ public record JaiClawSecurityProperties(
     /**
      * The default tool profile applied to requests that carry no authenticated
      * profile (api-key principals without a per-key profile, {@code mode=none},
-     * channel-originated messages). {@code MINIMAL} since 1.5.0 — fail-closed.
+     * channel-originated messages). {@code MINIMAL} since 2.0.0 — fail-closed.
      * Replaces {@code DEFAULT_TOOL_PROFILE_1_2 = "FULL"} (1.2.0–1.4.x, fail-open).
      */
     public static final String DEFAULT_TOOL_PROFILE = "MINIMAL";
@@ -220,14 +220,14 @@ public record JaiClawSecurityProperties(
     /**
      * Role → {@link io.jaiclaw.core.tool.ToolProfile} mapping, property path
      * {@code jaiclaw.security.role-mapping.*}. Read by JWT mode for token roles
-     * and, since 1.5.0, by api-key mode for each key's {@code role} (SEV-065).
+     * and, since 2.0.0, by api-key mode for each key's {@code role} (SEV-065).
      */
     public record RoleMappingProperties(
             Map<String, String> roleToProfile,
             String defaultProfile
     ) {
         /**
-         * No-arg default. Deliberately {@code private}: through 1.5.0-SNAPSHOT
+         * No-arg default. Deliberately {@code private}: through 2.0.0-SNAPSHOT
          * this was public, and Spring Boot 4's record binder chose it over the
          * canonical constructor — so {@code jaiclaw.security.role-mapping.*}
          * never bound and every role mapped to nothing. Use {@link #defaults()}.

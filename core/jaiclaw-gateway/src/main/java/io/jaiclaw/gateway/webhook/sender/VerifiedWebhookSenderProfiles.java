@@ -16,7 +16,7 @@ import java.util.Optional;
 
 /**
  * Lifts the {@code WEBHOOK_SAFE} clamp for verified, allow-listed webhook senders
- * (1.5.0, opt-in via {@link WebhookSenderProfileProperties}).
+ * (2.0.0, opt-in via {@link WebhookSenderProfileProperties}).
  *
  * <p>{@link io.jaiclaw.gateway.GatewayController#webhook} still clamps every
  * {@code /webhook/{channelId}} dispatch to {@code WEBHOOK_SAFE} <em>before</em>

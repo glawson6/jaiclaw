@@ -9,9 +9,9 @@ import java.util.Locale;
 import java.util.Set;
 
 /**
- * The tool profiles each calendar / reminder tool is visible in (1.5.0).
+ * The tool profiles each calendar / reminder tool is visible in (2.0.0).
  *
- * <p>Since 1.5.0 the caller's tool profile is enforced and the deployment default
+ * <p>Since 2.0.0 the caller's tool profile is enforced and the deployment default
  * is {@link ToolProfile#MINIMAL}. A {@link ToolDefinition} built with the
  * four-argument constructor is {@link ToolProfile#FULL}-only, so before this class
  * existed no calendar tool was visible at the default profile. The tagging is

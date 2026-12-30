@@ -11,12 +11,14 @@ hints, full lists of new examples), see `releases/release-X.Y.Z.md`.
 
 ## [Unreleased]
 
-Next on the `1.5.0-SNAPSHOT` line. Owed: Part E Logto adapter; per-tool OAuth scopes;
-the A2A / checkpoint scope in `docs/issues/IMPLEMENTATION-PLAN-1.3.0.md`.
+Next on the `2.0.0-SNAPSHOT` line — a major version: secure-by-default behaviour
+changes plus removed public constructors (see `releases/release-2.0.0.md`). Owed after
+2.0.0: Part E Logto adapter; per-tool OAuth scopes; the A2A / checkpoint scope in
+`docs/issues/IMPLEMENTATION-PLAN-1.3.0.md`.
 
 ### Changed (breaking) — the 2026-11-16 HIGH findings
 
-Upgrade guide: [`docs/MIGRATION-1.5.md`](docs/MIGRATION-1.5.md).
+Upgrade guide: [`docs/MIGRATION-2.0.md`](docs/MIGRATION-2.0.md).
 
 - **Tool profile `MINIMAL` by default, and enforced (SEV-003).** The caller's tool
   profile now limits the tools offered to the model (it was carried but never

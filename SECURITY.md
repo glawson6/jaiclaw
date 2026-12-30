@@ -114,8 +114,8 @@ Several security knobs are **opt-in** by design:
 - **`jaiclaw.security.default-tool-profile`** — the profile applied when no
   authenticated tool profile is present (api-key callers whose key has neither
   a `tool-profile` nor a mapped role, `mode=none`, channel-originated messages,
-  pipeline and Camel agent stages). **Defaults to `MINIMAL` since 1.5.0** (it was the fail-open `FULL`
-  from 1.2.0 through 1.4.x). Since 1.5.0 the request profile also actually
+  pipeline and Camel agent stages). **Defaults to `MINIMAL` since 2.0.0** (it was the fail-open `FULL`
+  from 1.2.0 through 1.4.x). Since 2.0.0 the request profile also actually
   bounds the tools the agent is offered: the effective set is the agent's
   configured tools intersected with the request profile. Set it to `FULL`
   explicitly only for a deployment that needs it; a WARN at startup says so.
@@ -123,7 +123,7 @@ Several security knobs are **opt-in** by design:
   binds to exactly one tenant and one role, so revoking a capability is
   deleting one key and a leaked key exposes one (tenant, role) pair. The
   legacy `jaiclaw.security.api-key` scalar still works in single-tenant mode.
-  Since 1.5.0 a key may also carry its own `tool-profile` (else its `role` is
+  Since 2.0.0 a key may also carry its own `tool-profile` (else its `role` is
   mapped through `jaiclaw.security.role-mapping.role-to-profile`, else the
   default applies), so one admin key can be `FULL` while the default stays
   `MINIMAL`; each key wider than the default is logged at INFO at startup.
@@ -144,7 +144,7 @@ See [`docs/user/API-KEY-AUTHENTICATION.md`](docs/user/API-KEY-AUTHENTICATION.md)
 
 Stated plainly so operators can decide rather than discover:
 
-- ~~**`default-tool-profile` is `FULL`**~~ — **fixed in 1.5.0**: the default is
+- ~~**`default-tool-profile` is `FULL`**~~ — **fixed in 2.0.0**: the default is
   `MINIMAL`. The flip was promised for 1.3.0, built for 1.4.0 and held back so
   1.4.0 stayed additive. Before 1.3.0 retagged the read-only tools,
   `ToolDefinition`'s convenience constructors defaulted every tool to
@@ -154,21 +154,21 @@ Stated plainly so operators can decide rather than discover:
   and `WEBHOOK_SAFE` grants what its documentation always claimed. Custom tools
   built with the 4-argument `ToolDefinition` constructor are `FULL`-only, so an
   app whose gateway traffic needs them must tag them with the profiles they
-  belong to, give the API keys that need them `tool-profile: FULL` (1.5.0+), or
+  belong to, give the API keys that need them `tool-profile: FULL` (2.0.0+), or
   set `default-tool-profile: FULL` (the shipped examples that need their tools
   do the last).
-- ~~**`shell_exec` runs `sh -c`**~~ — **fixed in 1.5.0**: the command is split
+- ~~**`shell_exec` runs `sh -c`**~~ — **fixed in 2.0.0**: the command is split
   into an argument list and executed directly; pipes, redirects, chaining,
   substitution, expansion, globbing and `sh -c '...'` are refused with a tool
   error. `jaiclaw.tools.exec.allow-shell-syntax=true` restores `sh -c` (the
   exec policy still applies, and a startup WARN names the setting).
-- ~~**`kubectl_exec` is `unrestricted`**~~ — **fixed in 1.5.0**:
+- ~~**`kubectl_exec` is `unrestricted`**~~ — **fixed in 2.0.0**:
   `jaiclaw.tools.exec.kubectl.policy` defaults to `read-only` (`get`,
   `describe`, `logs`, `top`, `explain`, `api-resources`, `api-versions`,
   `version`, `config current-context|get-contexts|get-clusters|view` without
   `--raw`/`--flatten`), kubectl is executed without a shell, and shell syntax is
   refused in every policy. `unrestricted` is an explicit opt-in with a startup WARN.
-- ~~**The starter ships without authentication**~~ — **fixed in 1.5.0**:
+- ~~**The starter ships without authentication**~~ — **fixed in 2.0.0**:
   `jaiclaw-spring-boot-starter` depends on `jaiclaw-security`, so every servlet
   app built on it runs in `api-key` mode unless configured otherwise (a key is
   generated into `~/.jaiclaw/api-key` when none is configured). `mode: none`

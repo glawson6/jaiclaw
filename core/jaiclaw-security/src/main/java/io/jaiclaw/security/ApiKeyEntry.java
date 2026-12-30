@@ -33,7 +33,7 @@ import java.util.Locale;
  *                  {@code jaiclaw.security.default-tool-profile}. May be
  *                  <em>wider</em> than the default — that is the point: one
  *                  admin key can be {@code FULL} while every other caller stays
- *                  {@code MINIMAL}. An unknown name aborts startup. Since 1.5.0.
+ *                  {@code MINIMAL}. An unknown name aborts startup. Since 2.0.0.
  *
  * <p>An entry with no resolvable key material is
  * {@linkplain #hasKeyMaterial() refused} rather than accepted, following the

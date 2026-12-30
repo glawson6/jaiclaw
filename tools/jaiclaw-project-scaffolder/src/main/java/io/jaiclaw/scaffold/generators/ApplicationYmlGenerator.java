@@ -34,7 +34,7 @@ public final class ApplicationYmlGenerator {
             sb.append("    allow-bundled: [").append(String.join(", ", manifest.skills().allowBundled())).append("]\n");
         }
 
-        // Security. Since 1.5.0 the starter always carries jaiclaw-security, so an
+        // Security. Since 2.0.0 the starter always carries jaiclaw-security, so an
         // omitted block means api-key mode — mode=none must be written out.
         sb.append("  security:\n");
         if (securityNone) {
@@ -48,7 +48,7 @@ public final class ApplicationYmlGenerator {
             }
         }
         // Requests that carry no authenticated profile get default-tool-profile
-        // (MINIMAL since 1.5.0), which bounds the agent's own profile. Match the
+        // (MINIMAL since 2.0.0), which bounds the agent's own profile. Match the
         // agent's declared profile so the scaffolded tools stay reachable.
         String agentProfile = manifest.agent().toolsProfile();
         if (agentProfile != null && !agentProfile.isBlank() && !"minimal".equalsIgnoreCase(agentProfile)) {

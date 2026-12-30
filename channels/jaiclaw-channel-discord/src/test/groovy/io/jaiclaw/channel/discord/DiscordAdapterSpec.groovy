@@ -10,7 +10,7 @@ class DiscordAdapterSpec extends Specification {
 
     // Webhook mode config (useGateway = false) with verification explicitly off, so the
     // payload-handling specs below can post unsigned bodies. Signature verification itself
-    // (on by default since 1.5.0) is covered by DiscordSignatureVerificationSpec.
+    // (on by default since 2.0.0) is covered by DiscordSignatureVerificationSpec.
     DiscordConfig webhookConfig = DiscordConfig.builder()
             .botToken("test-bot-token").applicationId("app-id-123").enabled(true)
             .verifySignature(false).build()

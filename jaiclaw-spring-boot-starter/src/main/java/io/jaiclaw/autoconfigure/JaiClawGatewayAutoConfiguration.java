@@ -151,7 +151,7 @@ public class JaiClawGatewayAutoConfiguration {
         svc.setVerifiedWebhookSenderProfiles(verifiedSenderProvider.getIfAvailable());
         // Read via Environment rather than JaiClawSecurityProperties so the gateway
         // auto-config keeps working when jaiclaw-security is absent. The default is
-        // MINIMAL since 1.5.0 (FULL through 1.4.x) — keep it in step with
+        // MINIMAL since 2.0.0 (FULL through 1.4.x) — keep it in step with
         // JaiClawSecurityProperties.DEFAULT_TOOL_PROFILE.
         String explicitProfile = environment.getProperty("jaiclaw.security.default-tool-profile");
         boolean explicitlySet = explicitProfile != null && !explicitProfile.isBlank();

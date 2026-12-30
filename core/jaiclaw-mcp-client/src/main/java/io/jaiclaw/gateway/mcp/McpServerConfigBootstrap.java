@@ -31,7 +31,7 @@ import java.util.concurrent.TimeUnit;
  * Reads entries from {@code jaiclaw.mcp-servers.*}, creates transport providers
  * and registers them into the {@link McpServerRegistry}.
  *
- * <p>Since 1.5.0 (moved to {@code jaiclaw-mcp-client}, same package):
+ * <p>Since 2.0.0 (moved to {@code jaiclaw-mcp-client}, same package):
  * <ul>
  *   <li>each successful connection is announced to every
  *       {@link McpServerConnectionListener} — this is how remote tools reach the
@@ -47,13 +47,13 @@ import java.util.concurrent.TimeUnit;
  *       provider return {@code "MCP server '<name>' is reconnecting"}. With
  *       {@code jaiclaw.mcp-client.reconnect.enabled=false} a dropped server stays down.</li>
  * </ul>
- * Security (1.5.0): each connection is wrapped in an {@link AllowListMcpToolProvider}
+ * Security (2.0.0): each connection is wrapped in an {@link AllowListMcpToolProvider}
  * enforcing the entry's {@code tools} allow-list (empty = nothing, {@code ["*"]} = all)
  * and registered with {@link McpServerRegistry#registerClient}, which keeps it off the
  * gateway's {@code /mcp/{server}} routes unless {@code expose-via-gateway: true}.
  *
  * <p>The legacy {@code (JaiClawProperties, McpServerRegistry)} constructor keeps the
- * pre-1.5.0 behaviour: one attempt, WARN on failure, no listeners.
+ * pre-2.0.0 behaviour: one attempt, WARN on failure, no listeners.
  */
 public class McpServerConfigBootstrap implements SmartInitializingSingleton, DisposableBean {
 
@@ -71,7 +71,7 @@ public class McpServerConfigBootstrap implements SmartInitializingSingleton, Dis
     private volatile ScheduledExecutorService retryExecutor;
     private volatile boolean shuttingDown;
 
-    /** Pre-1.5.0 constructor: single attempt per server, no listeners, no retry. */
+    /** Pre-2.0.0 constructor: single attempt per server, no listeners, no retry. */
     public McpServerConfigBootstrap(JaiClawProperties properties, McpServerRegistry registry) {
         this(serversOf(properties), registry, List.of(), McpReconnectPolicy.DISABLED,
                 McpTransportFactory::create);

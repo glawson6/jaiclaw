@@ -3,10 +3,10 @@
 *Applies to 1.2.0 and later.*
 
 JaiClaw's default security mode is `api-key`. This guide covers configuring
-multiple keys, binding each to a tenant, a role and (since 1.5.0) a tool
+multiple keys, binding each to a tenant, a role and (since 2.0.0) a tool
 profile, and the exact status codes callers receive.
 
-**Out of the box (1.5.0+).** `jaiclaw-spring-boot-starter` depends on
+**Out of the box (2.0.0+).** `jaiclaw-spring-boot-starter` depends on
 `jaiclaw-security`, so every servlet web app built on it starts in `api-key`
 mode. With no key configured, a key is generated on first start, written to
 `jaiclaw.security.api-key-file` (default `~/.jaiclaw/api-key`, owner-only
@@ -54,7 +54,7 @@ jaiclaw:
         key: ${ACME_ADMIN_KEY}      # supply via env var, not inline
         tenant-id: acme
         role: jaiclaw.admin
-        tool-profile: FULL          # optional, 1.5.0+ — see §6
+        tool-profile: FULL          # optional, 2.0.0+ — see §6
 
       - name: acme-chat
         key: ${ACME_CHAT_KEY}
@@ -76,7 +76,7 @@ jaiclaw:
 | `secret-ref` | one of | `provider://vault/item/field`, resolved via the core `SecretsResolver`. |
 | `tenant-id` | in multi-tenant | The one tenant this key may act for. |
 | `role` | **always** | The one authority granted. **Missing role aborts startup.** |
-| `tool-profile` | no | 1.5.0+. The tool profile this key grants — `NONE`, `MINIMAL`, `WEBHOOK_SAFE`, `MESSAGING`, `CODING` or `FULL`, case-insensitive (`webhook-safe` is accepted). Blank means unset. **An unknown value aborts startup**, naming the key. See §6 for the resolution order. |
+| `tool-profile` | no | 2.0.0+. The tool profile this key grants — `NONE`, `MINIMAL`, `WEBHOOK_SAFE`, `MESSAGING`, `CODING` or `FULL`, case-insensitive (`webhook-safe` is accepted). Blank means unset. **An unknown value aborts startup**, naming the key. See §6 for the resolution order. |
 
 ### Key rotation
 
@@ -171,7 +171,7 @@ GET /actuator/jaiclaw-api-keys
 }
 ```
 
-Since 1.5.0 each key also reports `toolProfile` — the profile it is actually
+Since 2.0.0 each key also reports `toolProfile` — the profile it is actually
 held to — and `toolProfileSource`, which says why: `key` (its own
 `tool-profile`), `role-mapping`, or `default`:
 
@@ -189,11 +189,11 @@ own: front `/actuator/**` with the same auth as the rest of your admin surface.
 
 ## 6. Tool profiles
 
-Since 1.5.0 every request's tool profile is **enforced**: the agent is offered
+Since 2.0.0 every request's tool profile is **enforced**: the agent is offered
 only the tools tagged with the caller's profile (intersected with the agent's
 own `jaiclaw.agent.agents.<id>.tools.profile`).
 
-### Per-key profiles (1.5.0+)
+### Per-key profiles (2.0.0+)
 
 An authenticated API key's profile is resolved in this order — first match wins:
 
@@ -246,7 +246,7 @@ The legacy single key (`jaiclaw.security.api-key`, or the generated key) has no
 role and no `tool-profile`, so it always gets `default-tool-profile`. A key
 that resolves to the default carries no profile on its principal
 (`JaiClawAuthentication.toolProfile()` is empty), and the gateway applies the
-default — exactly the pre-1.5.0 behaviour.
+default — exactly the pre-2.0.0 behaviour.
 
 A custom `ApiKeyStore` passes a key's profile through the fourth component of
 `ApiKeyStore.ApiKeyIdentity(keyName, tenantId, role, toolProfile)`; the
@@ -260,10 +260,10 @@ Requests that carry no authenticated tool profile fall back to
 ```yaml
 jaiclaw:
   security:
-    default-tool-profile: MINIMAL    # the default since 1.5.0 (FULL through 1.4.x)
+    default-tool-profile: MINIMAL    # the default since 2.0.0 (FULL through 1.4.x)
 ```
 
-> **`MINIMAL` by default since 1.5.0.** Through 1.4.x this was `FULL`, which
+> **`MINIMAL` by default since 2.0.0.** Through 1.4.x this was `FULL`, which
 > gave api-key callers and every channel-originated message the complete tool
 > surface — shell, filesystem, browser. `MINIMAL` (`file_read`, `web_search`,
 > `web_fetch`, `tool_search`, ASCII rendering, `glob`/`grep`, read-only task and
@@ -282,11 +282,11 @@ The profile reaches the agent on `/api/chat` and on the OpenAI-compatible
 The `/webhook/**` path is independently clamped to `WEBHOOK_SAFE` regardless of
 this setting, because it is `permitAll` and its payload is attacker-controlled.
 
-> **`role-mapping` before 1.5.0.** On the Spring Boot 4 line before 1.5.0,
+> **`role-mapping` before 2.0.0.** On the Spring Boot 4 line before 2.0.0,
 > `jaiclaw.security.role-mapping.*` and `jaiclaw.security.jwt.*` were not bound
 > from configuration — a second public constructor on their property records
 > made Boot 4's record binder ignore the values — so a configured role mapping
-> silently mapped nothing. Both bind in 1.5.0; check any mapping you configured
+> silently mapped nothing. Both bind in 2.0.0; check any mapping you configured
 > earlier, because it now takes effect.
 
 ---

@@ -170,7 +170,7 @@ class PipelineExecutionTenancySpec extends Specification {
         id << ["acme-new", "globex-1", "orphan"]
     }
 
-    def "no visibility wired: the controller default is unrestricted (pre-1.5.0)"() {
+    def "no visibility wired: the controller default is unrestricted (pre-2.0.0)"() {
         given:
         ObjectProvider<PipelineExecutionTracker> provider = Mock {
             getIfAvailable() >> tracker

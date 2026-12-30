@@ -51,10 +51,10 @@ import java.util.Optional;
  * <p><b>Tenant.</b> The trigger tools run as the tenant on that
  * {@link TenantContext} — the authenticated MCP principal — and nothing
  * else. They take no {@code tenantId} argument; one sent anyway is ignored
- * and logged at DEBUG (SEV-002, 1.5.0). Before 1.5.0 a matching
+ * and logged at DEBUG (SEV-002, 2.0.0). Before 2.0.0 a matching
  * {@code tenantId} was accepted and a mismatching one rejected.
  *
- * <p><b>Execution visibility (SEV-063, 1.5.0).</b> {@code pipeline_status}
+ * <p><b>Execution visibility (SEV-063, 2.0.0).</b> {@code pipeline_status}
  * and {@code pipeline_render} read executions through
  * {@link ExecutionVisibility#forTenant} with the received
  * {@link TenantContext}'s tenant. In multi-tenant mode another tenant's

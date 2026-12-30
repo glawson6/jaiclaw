@@ -28,7 +28,7 @@ import java.util.Set;
 
 /**
  * MCP client auto-configuration (moved out of {@code JaiClawGatewayAutoConfiguration}
- * in 1.5.0 — the gateway no longer defines these beans).
+ * in 2.0.0 — the gateway no longer defines these beans).
  *
  * <ul>
  *   <li>{@link McpServerRegistry} — always (unless the app defines one), so gateway MCP

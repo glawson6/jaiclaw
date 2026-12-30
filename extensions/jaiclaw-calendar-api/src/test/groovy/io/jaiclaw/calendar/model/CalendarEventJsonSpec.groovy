@@ -55,7 +55,7 @@ class CalendarEventJsonSpec extends Specification {
         ''     || EventKind.EVENT
     }
 
-    def "pre-1.5.0 18-argument constructor still works"() {
+    def "pre-2.0.0 18-argument constructor still works"() {
         when:
         def e = new CalendarEvent('id', 't', 'c', 'e@x', 'T', 'd', 'UTC', Instant.EPOCH, Instant.EPOCH.plusSeconds(60),
                 'loc', [], 'org', EventStatus.CONFIRMED, false, null, [:], Instant.EPOCH, Instant.EPOCH)

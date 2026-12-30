@@ -108,7 +108,7 @@ class McpServerConfigBootstrapRetrySpec extends Specification {
         bootstrap.destroy()
     }
 
-    def "retry disabled means a single attempt (pre-1.5.0 behaviour)"() {
+    def "retry disabled means a single attempt (pre-2.0.0 behaviour)"() {
         given:
         def attempts = new AtomicInteger()
         McpProviderFactory factory = { String n, McpServerEntry c ->

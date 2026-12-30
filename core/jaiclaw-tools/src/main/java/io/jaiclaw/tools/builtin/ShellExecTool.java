@@ -24,7 +24,7 @@ import java.util.concurrent.TimeUnit;
 /**
  * Executes a command in the workspace directory and returns its output.
  *
- * <p>Since 1.5.0 the command is <strong>not</strong> handed to a shell by default.
+ * <p>Since 2.0.0 the command is <strong>not</strong> handed to a shell by default.
  * It is checked against the {@link CommandPolicy}, split into an argument vector by
  * {@link ShellCommandTokenizer} (single/double quotes and backslash escapes honoured),
  * and executed directly with {@link ProcessBuilder}. Pipes, redirects, command

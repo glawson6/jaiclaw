@@ -38,7 +38,7 @@ import java.util.Set;
  * session that called the tool — read from {@link TenantGuard} (or the
  * thread's {@link TenantContextHolder} when no guard is wired). The tool
  * takes no {@code tenantId} argument: the model is not a trusted principal,
- * and before 1.5.0 a prompt-injected {@code tenantId} ran the pipeline as
+ * and before 2.0.0 a prompt-injected {@code tenantId} ran the pipeline as
  * another tenant (SEV-002). A {@code tenantId} the model sends anyway is
  * ignored and logged at DEBUG.
  */

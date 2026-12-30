@@ -87,8 +87,8 @@ public record PipelineAuthoringProperties(
      * <p>
      * Absent (blank) authority means "any authenticated principal" —
      * never "anyone": anonymous callers, including every caller under
-     * {@code jaiclaw.security.mode=none}, are denied (1.5.0, SEV-005;
-     * before 1.5.0 a blank role also admitted anonymous callers). The defaults
+     * {@code jaiclaw.security.mode=none}, are denied (2.0.0, SEV-005;
+     * before 2.0.0 a blank role also admitted anonymous callers). The defaults
      * are intentionally blank so that turning on {@code @EnableMethodSecurity}
      * does not break existing api-key deployments whose principals have
      * no granted authorities. Adopters opt in to role gating by setting

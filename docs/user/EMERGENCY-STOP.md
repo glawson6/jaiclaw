@@ -105,7 +105,7 @@ jaiclaw:
 
 A blank role denies rather than allowing any authenticated principal. That is
 deliberately unlike `jaiclaw.gateway.admin.roles.admin`, whose blank default
-means "any authenticated principal" (anonymous callers denied since 1.5.0) for
+means "any authenticated principal" (anonymous callers denied since 2.0.0) for
 backward compatibility and is listed in `SECURITY.md` as a known weak default; a
 newly added control should not inherit it.
 

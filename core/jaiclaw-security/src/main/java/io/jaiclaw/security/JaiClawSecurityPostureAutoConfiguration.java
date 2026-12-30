@@ -9,7 +9,7 @@ import org.springframework.core.env.Environment;
  * Security posture checks that apply to every application with
  * {@code jaiclaw-security} on the classpath — web or not.
  *
- * <p>Split out of {@link JaiClawSecurityAutoConfiguration} in 1.5.0, when that
+ * <p>Split out of {@link JaiClawSecurityAutoConfiguration} in 2.0.0, when that
  * class became servlet-only: the FIPS posture check is about the JVM and the
  * compliance profile, not about HTTP, and must keep running in non-web apps.
  */

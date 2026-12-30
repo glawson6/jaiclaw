@@ -117,7 +117,7 @@ public class LineAdapter extends AbstractChannelAdapter {
     }
 
     /**
-     * Webhook authentication gate (1.5.0, SEV-006/SEV-030). Before 1.5.0 the check
+     * Webhook authentication gate (2.0.0, SEV-006/SEV-030). Before 2.0.0 the check
      * ran only when a channel secret was configured <em>and</em> the request carried
      * {@code X-Line-Signature}, so omitting the header skipped verification. With
      * {@code verifySignature} on, a missing secret, a missing header and a bad

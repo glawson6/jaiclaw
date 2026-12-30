@@ -13,7 +13,7 @@ import spock.lang.Specification
 import spock.lang.Unroll
 
 /**
- * 1.5.0: calendar / reminder tools are tagged by base name so the default MINIMAL
+ * 2.0.0: calendar / reminder tools are tagged by base name so the default MINIMAL
  * profile sees the read tools, MESSAGING and CODING see the write tools too, and
  * an unknown name stays FULL-only.
  */

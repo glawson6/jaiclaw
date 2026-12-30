@@ -13,7 +13,7 @@ import org.springframework.util.ClassUtils;
  * stack nobody can hold the tenant-override role, which is the fail-closed
  * answer.
  *
- * <p>1.5.0 (SEV-001).
+ * <p>2.0.0 (SEV-001).
  */
 public interface CallerAuthorities {
 

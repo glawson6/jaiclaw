@@ -11,7 +11,7 @@ import java.util.Optional;
 /**
  * Decides which tenant an HTTP-triggered pipeline runs as (SEV-001).
  *
- * <p>Before 1.5.0 the controller ran the pipeline as whatever tenant the
+ * <p>Before 2.0.0 the controller ran the pipeline as whatever tenant the
  * caller named in {@code X-Tenant-Id} or the body's {@code tenantId}. The
  * effective tenant now comes from the authenticated principal:
  *
@@ -32,7 +32,7 @@ import java.util.Optional;
  * <p>Denials are logged at WARN with the principal name and both tenant ids;
  * the HTTP response stays generic.
  *
- * <p>1.5.0.
+ * <p>2.0.0.
  */
 public final class PipelineTriggerTenantPolicy {
 
@@ -69,7 +69,7 @@ public final class PipelineTriggerTenantPolicy {
         return new Builder();
     }
 
-    /** Pre-1.5.0 behaviour: pass the caller-supplied tenant through unchecked. SINGLE mode only. */
+    /** Pre-2.0.0 behaviour: pass the caller-supplied tenant through unchecked. SINGLE mode only. */
     public static PipelineTriggerTenantPolicy singleTenant() {
         return builder().build();
     }

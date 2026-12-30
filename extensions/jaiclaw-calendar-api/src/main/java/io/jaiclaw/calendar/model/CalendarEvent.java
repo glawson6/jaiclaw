@@ -12,9 +12,9 @@ import java.util.Map;
  * task, {@link #startTime()} is the due time and {@link #completedAt()} is set once it
  * is done (always null for plain events).
  *
- * <p>Compatibility: {@code kind} and {@code completedAt} were appended in 1.5.0. The
- * pre-1.5.0 18-argument constructor is kept as a delegating overload, and JSON stored
- * before 1.5.0 (no {@code kind}/{@code completedAt}) deserializes with
+ * <p>Compatibility: {@code kind} and {@code completedAt} were appended in 2.0.0. The
+ * pre-2.0.0 18-argument constructor is kept as a delegating overload, and JSON stored
+ * before 2.0.0 (no {@code kind}/{@code completedAt}) deserializes with
  * {@code kind = EVENT}, {@code completedAt = null}.
  */
 public record CalendarEvent(
@@ -46,7 +46,7 @@ public record CalendarEvent(
         }
     }
 
-    /** Pre-1.5.0 canonical constructor — {@code kind = EVENT}, not completed. */
+    /** Pre-2.0.0 canonical constructor — {@code kind = EVENT}, not completed. */
     public CalendarEvent(String id, String tenantId, String calendarId, String email, String title,
                          String description, String timezone, Instant startTime, Instant endTime,
                          String location, List<Attendee> attendees, String organizer, EventStatus status,

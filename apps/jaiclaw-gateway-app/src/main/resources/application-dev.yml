@@ -10,8 +10,8 @@
 jaiclaw:
   security:
     timing-safe-api-key: false
-    # 1.5.0 default is MINIMAL for requests without an authenticated tool
-    # profile; the dev profile keeps the pre-1.5.0 unrestricted behaviour.
+    # 2.0.0 default is MINIMAL for requests without an authenticated tool
+    # profile; the dev profile keeps the pre-2.0.0 unrestricted behaviour.
     default-tool-profile: FULL
   channels:
     slack:

@@ -9,7 +9,7 @@ import java.util.Optional;
 
 /**
  * The one place that decides which tracked pipeline executions a caller may
- * see (SEV-063, 1.5.0).
+ * see (SEV-063, 2.0.0).
  *
  * <p>{@link PipelineExecutionTracker} keeps every tenant's executions in one
  * store. Every caller-facing surface that reads it — the REST status and

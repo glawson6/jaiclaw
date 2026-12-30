@@ -9,7 +9,7 @@ import org.springframework.security.core.context.SecurityContextHolder;
  * Only instantiated by {@link CallerAuthorities#detect()} once Spring Security
  * is known to be on the classpath.
  *
- * <p>1.5.0 (SEV-001).
+ * <p>2.0.0 (SEV-001).
  */
 final class SpringSecurityCallerAuthorities implements CallerAuthorities {
 

@@ -361,7 +361,7 @@ ANTHROPIC_API_KEY=sk-ant-... \
 ```
 Leave `DISCORD_USE_GATEWAY` unset. Discord will POST interactions to `POST /webhook/discord`. The adapter handles `PING` verification automatically.
 
-Since 1.5.0 Ed25519 signature verification (`jaiclaw.channels.discord.verify-signature`) is on by default: set `DISCORD_PUBLIC_KEY` (Developer Portal → General Information → Public Key) or Interactions mode **fails startup**. Gateway mode needs no key.
+Since 2.0.0 Ed25519 signature verification (`jaiclaw.channels.discord.verify-signature`) is on by default: set `DISCORD_PUBLIC_KEY` (Developer Portal → General Information → Public Key) or Interactions mode **fails startup**. Gateway mode needs no key.
 
 ### Option 6: Email (IMAP polling — works anywhere)
 

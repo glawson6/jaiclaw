@@ -88,7 +88,7 @@ public class JaiClawMessagingAutoConfiguration {
             }
         } else if (properties.allowedChannels().isEmpty()) {
             log.warn("Messaging MCP is enabled but jaiclaw.messaging.allowed-channels is empty — nothing can be sent. "
-                    + "An empty list means no channel (since 1.5.0).");
+                    + "An empty list means no channel (since 2.0.0).");
         }
     }
 }

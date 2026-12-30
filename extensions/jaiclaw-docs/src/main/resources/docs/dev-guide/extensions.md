@@ -807,7 +807,7 @@ SecurityHandshakeMcpProvider → McpToolProvider (server-side)
 jaiclaw:
   messaging:
     enabled: true                         # default false — nothing is registered otherwise
-    # Single-tenant mode: channels MCP callers may send through. EMPTY = NONE (since 1.5.0).
+    # Single-tenant mode: channels MCP callers may send through. EMPTY = NONE (since 2.0.0).
     allowed-channels: [telegram, slack]
     allowed-peers:                        # optional; a channel with no entry allows any recipient
       telegram: ["123456789"]

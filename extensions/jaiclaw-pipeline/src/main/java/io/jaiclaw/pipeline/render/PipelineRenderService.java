@@ -27,7 +27,7 @@ import java.util.Optional;
  *       it's ever run.</li>
  * </ul>
  *
- * <p><b>Tenancy (SEV-063, 1.5.0).</b> Executions are read through an
+ * <p><b>Tenancy (SEV-063, 2.0.0).</b> Executions are read through an
  * {@link ExecutionVisibility.Scope}. The overloads without a scope use
  * {@link ExecutionVisibility#forCurrentCaller()} of the visibility wired via
  * {@link #setExecutionVisibility}. In multi-tenant mode another tenant's

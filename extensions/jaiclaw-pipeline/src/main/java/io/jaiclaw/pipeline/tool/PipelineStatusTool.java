@@ -22,7 +22,7 @@ import java.util.Set;
  * bounded in-memory ring buffer; returns 404-shaped error when the id
  * has fallen out of the buffer or was never valid.
  *
- * <p><b>Tenancy (SEV-063, 1.5.0).</b> In multi-tenant mode the tool sees only
+ * <p><b>Tenancy (SEV-063, 2.0.0).</b> In multi-tenant mode the tool sees only
  * executions of the calling session's tenant (read from {@link TenantGuard}).
  * Another tenant's execution, or one recorded with no tenant, gets the same
  * "not found" result as an unknown id. Single-tenant mode is unchanged.

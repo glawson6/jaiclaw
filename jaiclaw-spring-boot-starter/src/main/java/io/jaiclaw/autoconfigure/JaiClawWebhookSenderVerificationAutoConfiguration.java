@@ -12,7 +12,7 @@ import org.springframework.context.annotation.Configuration;
 /**
  * {@link io.jaiclaw.gateway.webhook.sender.WebhookSenderVerifier} beans for the
  * built-in channels, consumed by {@code verifiedWebhookSenderProfiles} in
- * {@link JaiClawGatewayAutoConfiguration} (1.5.0).
+ * {@link JaiClawGatewayAutoConfiguration} (2.0.0).
  *
  * <p>Kept out of {@link JaiClawChannelAutoConfiguration} on purpose: the verifiers
  * are read from configuration and re-check the raw webhook request themselves,

@@ -12,7 +12,7 @@ import java.nio.file.Files
 import java.nio.file.Path
 
 /**
- * SEV-007 (1.5.0): out-of-the-box security posture of an app that has
+ * SEV-007 (2.0.0): out-of-the-box security posture of an app that has
  * jaiclaw-security on the classpath (every starter-based servlet app).
  */
 class JaiClawSecurityDefaultsSpec extends Specification {

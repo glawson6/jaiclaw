@@ -27,7 +27,7 @@ import org.springframework.web.bind.annotation.RestController;
  * {@link GdprAuthzExpressions#operator()}, which checks the role named by
  * {@code jaiclaw.compliance.gdpr.roles.operator} (default blank). A blank
  * role means "any authenticated principal"; anonymous callers are always
- * denied (1.5.0, SEV-005). When method security is inactive (Spring Security
+ * denied (2.0.0, SEV-005). When method security is inactive (Spring Security
  * absent, or no {@code @EnableMethodSecurity}) {@code @PreAuthorize} is
  * silently inert and a startup WARN names these routes as open.
  *

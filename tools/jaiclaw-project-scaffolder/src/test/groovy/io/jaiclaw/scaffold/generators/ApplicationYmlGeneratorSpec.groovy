@@ -105,7 +105,7 @@ class ApplicationYmlGeneratorSpec extends Specification {
     }
 
     def "writes mode none explicitly, bound to loopback, when mode is none"() {
-        given: "since 1.5.0 an omitted security block means api-key, not none"
+        given: "since 2.0.0 an omitted security block means api-key, not none"
         def manifest = loadManifest("pdf-summarizer.yml")
 
         when:

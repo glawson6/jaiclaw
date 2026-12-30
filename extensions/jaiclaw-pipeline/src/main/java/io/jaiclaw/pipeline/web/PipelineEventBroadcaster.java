@@ -42,7 +42,7 @@ import java.util.concurrent.TimeUnit;
  * registered under {@code GLOBAL} sees every event it may see regardless
  * of pipeline id.
  *
- * <p><b>Tenancy (SEV-063, 1.5.0).</b> Each subscription captures the
+ * <p><b>Tenancy (SEV-063, 2.0.0).</b> Each subscription captures the
  * subscriber's {@link ExecutionVisibility.Scope} when it connects (the
  * authenticated principal's tenant, falling back to the thread's tenant
  * context). Every live event and the initial snapshot's
@@ -336,7 +336,7 @@ public class PipelineEventBroadcaster implements SmartLifecycle {
 
     /**
      * The per-tenant connection-cap bucket. Multi-tenant: the subscriber's
-     * tenant (or a shared no-tenant bucket). Single-tenant: as before 1.5.0 —
+     * tenant (or a shared no-tenant bucket). Single-tenant: as before 2.0.0 —
      * the thread's tenant if any, else the default tenant id.
      */
     private String connectionBucket(ExecutionVisibility.Scope scope) {

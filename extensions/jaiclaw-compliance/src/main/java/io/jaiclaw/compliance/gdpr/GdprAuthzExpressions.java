@@ -17,7 +17,7 @@ import java.util.Objects;
  * Bean is registered as {@code gdprAuthzExpressions} — that's the exact
  * name every {@code @PreAuthorize} expression uses.
  *
- * <p><b>Decision table</b> (1.5.0, SEV-005; mirrors {@code PipelineAuthzExpressions}):
+ * <p><b>Decision table</b> (2.0.0, SEV-005; mirrors {@code PipelineAuthzExpressions}):
  * <ul>
  *   <li>No principal, an unauthenticated principal, or an
  *       {@code AnonymousAuthenticationToken} — deny, whatever the role config.
@@ -50,7 +50,7 @@ public class GdprAuthzExpressions {
      * when {@code authority} is non-blank — holds that authority.
      *
      * <p>A blank authority means "any authenticated principal", never "anyone".
-     * Before 1.5.0 the blank check returned {@code true} before the
+     * Before 2.0.0 the blank check returned {@code true} before the
      * {@code SecurityContext} was consulted, which admitted anonymous callers
      * (SEV-005). An {@link AnonymousAuthenticationToken} — what Spring Security's
      * anonymous filter installs under {@code jaiclaw.security.mode=none} and on

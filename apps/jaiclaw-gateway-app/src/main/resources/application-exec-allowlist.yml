@@ -3,12 +3,12 @@
 #   or: SPRING_PROFILES_ACTIVE=exec-allowlist
 #
 # Restricts shell_exec to a curated list of safe commands.
-# The program name is checked (both the first token and, since 1.5.0, the
-# parsed argv[0]); arguments are not. Since 1.5.0 commands run without a shell,
+# The program name is checked (both the first token and, since 2.0.0, the
+# parsed argv[0]); arguments are not. Since 2.0.0 commands run without a shell,
 # so chaining after an allowed program ("ls; ...") is refused.
 # Commands not on the list are rejected immediately.
 #
-# Kubectl policy is unchanged (read-only by default since 1.5.0) — combine
+# Kubectl policy is unchanged (read-only by default since 2.0.0) — combine
 # with exec-readonly-k8s to also block specific verbs.
 
 jaiclaw:
