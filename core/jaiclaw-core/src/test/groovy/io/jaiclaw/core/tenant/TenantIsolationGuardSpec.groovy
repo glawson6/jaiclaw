@@ -58,6 +58,9 @@ class TenantIsolationGuardSpec extends Specification {
             // Already-keyed-by-tenant registries (API takes tenantId)
             "TenantMcpServerRegistry",
             "TenantChannelAdapterRegistry",
+            // Every ReminderProvider method takes tenantId; keys are "<tenantId>:<reminderId>"
+            // and list/due/forEvent scans filter on the reminder's tenant.
+            "InMemoryReminderProvider",
             // Audited in PR5 (CODEBASE-ANALYSIS-2026-06-10 §2.5).
             "JsonFileTaskStore",
             "BrowserService",

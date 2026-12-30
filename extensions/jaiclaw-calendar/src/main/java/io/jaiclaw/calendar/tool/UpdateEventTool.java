@@ -26,7 +26,8 @@ public class UpdateEventTool extends AbstractCalendarTool {
             "startTime":{"type":"string","description":"New start time ISO 8601"},
             "endTime":{"type":"string","description":"New end time ISO 8601"},
             "location":{"type":"string","description":"New location"},
-            "status":{"type":"string","description":"New status: CONFIRMED, TENTATIVE, CANCELLED"}
+            "status":{"type":"string","description":"New status: CONFIRMED, TENTATIVE, CANCELLED"},
+            "kind":{"type":"string","enum":["event","task"],"description":"Change between event and task"}
             },"required":["eventId"]}""";
 
     public UpdateEventTool(CalendarService calendarService, CalendarProperties properties, ObjectMapper objectMapper) {
@@ -42,7 +43,7 @@ public class UpdateEventTool extends AbstractCalendarTool {
         String calendarId = resolveCalendarId(params);
 
         Map<String, Object> updates = new HashMap<>();
-        for (String field : new String[]{"title", "description", "startTime", "endTime", "location", "status"}) {
+        for (String field : new String[]{"title", "description", "startTime", "endTime", "location", "status", "kind"}) {
             Object value = params.get(field);
             if (value != null && !value.toString().isBlank()) {
                 updates.put(field, value.toString());

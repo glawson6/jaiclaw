@@ -30,7 +30,10 @@ import java.util.stream.Collectors;
  *   <li>{@code tenant:{tenantId}:calendar:{calendarId}:metadata} → CalendarInfo JSON</li>
  *   <li>{@code tenant:all} → Set of tenant IDs</li>
  *   <li>{@code event:index:{eventId}} → JSON {tenantId, calendarId}</li>
+ *   <li>{@code tenant:{tenantId}:tasks:open} → ZSet of open tasks, member {@code {calendarId}:{eventId}},
+ *       score = due time (startTime) epoch seconds. Calendar ids must not contain ':'.</li>
  * </ul>
+ * Reminder keys are owned by {@link RedisReminderProvider}.
  */
 public class RedisCalendarProvider implements CalendarProvider {
 
@@ -44,6 +47,7 @@ public class RedisCalendarProvider implements CalendarProvider {
     private static final String ALL_EVENTS_KEY_PATTERN = "tenant:%s:calendar:%s:events:all";
     private static final String EVENTS_BY_TIME_KEY_PATTERN = "tenant:%s:calendar:%s:events:by-time";
     private static final String EVENT_INDEX_PATTERN = "event:index:%s";
+    private static final String TASKS_OPEN_PATTERN = "tenant:%s:tasks:open";
 
     private final ReactiveStringRedisTemplate redisTemplate;
     private final ObjectMapper objectMapper;
@@ -69,23 +73,8 @@ public class RedisCalendarProvider implements CalendarProvider {
                     String id = (event.id() == null || event.id().isEmpty())
                             ? UUID.randomUUID().toString() : event.id();
                     Instant now = Instant.now();
-                    return CalendarEvent.builder()
+                    return event.toBuilder()
                             .id(id)
-                            .tenantId(event.tenantId())
-                            .calendarId(event.calendarId())
-                            .email(event.email())
-                            .title(event.title())
-                            .description(event.description())
-                            .timezone(event.timezone())
-                            .startTime(event.startTime())
-                            .endTime(event.endTime())
-                            .location(event.location())
-                            .attendees(event.attendees())
-                            .organizer(event.organizer())
-                            .status(event.status())
-                            .allDay(event.allDay())
-                            .recurrenceRule(event.recurrenceRule())
-                            .metadata(event.metadata())
                             .createdAt(now)
                             .updatedAt(now)
                             .build();
@@ -168,7 +157,7 @@ public class RedisCalendarProvider implements CalendarProvider {
     @Override
     public Mono<CalendarEvent> updateEvent(String tenantId, String calendarId, String eventId, Map<String, Object> updates) {
         return getEvent(tenantId, calendarId, eventId)
-                .switchIfEmpty(Mono.error(new RuntimeException("Event not found: " + eventId)))
+                .switchIfEmpty(Mono.error(() -> CalendarNotFoundException.event(eventId)))
                 .flatMap(oldEvent -> {
                     Instant oldStartTime = oldEvent.startTime();
                     Instant oldEndTime = oldEvent.endTime();
@@ -184,6 +173,7 @@ public class RedisCalendarProvider implements CalendarProvider {
                     boolean timesChanged = !oldStartTime.equals(updated.startTime()) ||
                             !oldEndTime.equals(updated.endTime());
 
+                    boolean wasOpenTask = oldEvent.isOpenTask();
                     if (timesChanged) {
                         String eventsByTimeKey = String.format(EVENTS_BY_TIME_KEY_PATTERN, tenantId, calendarId);
                         String oldStartKey = eventId + ":start";
@@ -193,10 +183,10 @@ public class RedisCalendarProvider implements CalendarProvider {
                                         redisTemplate.opsForZSet().remove(eventsByTimeKey, oldStartKey),
                                         redisTemplate.opsForZSet().remove(eventsByTimeKey, oldEndKey)
                                 )
-                                .then(saveEvent(updated))
+                                .then(saveEvent(updated, wasOpenTask))
                                 .doOnSuccess(v -> log.debug("Updated zset entries for event with new times: {}", eventId));
                     } else {
-                        return saveEvent(updated);
+                        return saveEvent(updated, wasOpenTask);
                     }
                 })
                 .doOnSuccess(event -> log.info("Updated event for tenant: {}, calendar: {}, event: {} - {}",
@@ -218,7 +208,11 @@ public class RedisCalendarProvider implements CalendarProvider {
                                 redisTemplate.opsForSet().remove(allEventsKey, eventId),
                                 redisTemplate.opsForZSet().remove(eventsByTimeKey, startKey),
                                 redisTemplate.opsForZSet().remove(eventsByTimeKey, endKey),
-                                redisTemplate.opsForValue().delete(eventIndexKey)
+                                redisTemplate.opsForValue().delete(eventIndexKey),
+                                event.isTask()
+                                        ? redisTemplate.opsForZSet().remove(
+                                                String.format(TASKS_OPEN_PATTERN, tenantId), taskMember(calendarId, eventId))
+                                        : Mono.empty()
                         )
                         .doOnSuccess(v -> log.info("Deleted event for tenant: {}, calendar: {}, event: {} - {}",
                                 tenantId, calendarId, eventId, event.title())))
@@ -369,6 +363,14 @@ public class RedisCalendarProvider implements CalendarProvider {
     }
 
     private Mono<CalendarEvent> saveEvent(CalendarEvent event) {
+        return saveEvent(event, false);
+    }
+
+    /**
+     * Writes the event and its indexes. Open tasks are (re)scored in {@code tasks:open} by due
+     * time; a task that was open and no longer is (completed, cancelled, kind changed) is removed.
+     */
+    private Mono<CalendarEvent> saveEvent(CalendarEvent event, boolean wasOpenTask) {
         String tenantId = event.tenantId();
         String calendarId = event.calendarId();
         String eventId = event.id();
@@ -391,48 +393,51 @@ public class RedisCalendarProvider implements CalendarProvider {
                                 redisTemplate.opsForSet().add(allEventsKey, eventId),
                                 redisTemplate.opsForZSet().add(eventsByTimeKey, startKey, event.startTime().getEpochSecond()),
                                 redisTemplate.opsForZSet().add(eventsByTimeKey, endKey, event.endTime().getEpochSecond()),
-                                redisTemplate.opsForValue().set(eventIndexKey, indexData)
+                                redisTemplate.opsForValue().set(eventIndexKey, indexData),
+                                syncOpenTask(event, wasOpenTask)
                         )
                         .thenReturn(event))
                 .doOnError(error -> log.error("Failed to save event to Redis: {}", eventId, error));
     }
 
     private CalendarEvent applyUpdates(CalendarEvent event, Map<String, Object> updates) {
-        var builder = CalendarEvent.builder()
-                .id(event.id())
-                .tenantId(event.tenantId())
-                .calendarId(event.calendarId())
-                .email(event.email())
-                .title(event.title())
-                .description(event.description())
-                .timezone(event.timezone())
-                .startTime(event.startTime())
-                .endTime(event.endTime())
-                .location(event.location())
-                .attendees(event.attendees())
-                .organizer(event.organizer())
-                .status(event.status())
-                .allDay(event.allDay())
-                .recurrenceRule(event.recurrenceRule())
-                .metadata(event.metadata())
-                .createdAt(event.createdAt())
-                .updatedAt(Instant.now());
+        return CalendarEventUpdates.apply(event, updates, Instant.now());
+    }
 
-        updates.forEach((key, value) -> {
-            switch (key) {
-                case "title" -> builder.title((String) value);
-                case "email" -> builder.email((String) value);
-                case "description" -> builder.description((String) value);
-                case "startTime" -> builder.startTime(parseInstant(value));
-                case "endTime" -> builder.endTime(parseInstant(value));
-                case "location" -> builder.location((String) value);
-                case "status" -> builder.status(EventStatus.valueOf((String) value));
-                case "allDay" -> builder.allDay((Boolean) value);
-                case "organizer" -> builder.organizer((String) value);
-                default -> log.warn("Unknown update field: {}", key);
-            }
-        });
-        return builder.build();
+    private Mono<?> syncOpenTask(CalendarEvent event, boolean wasOpenTask) {
+        String tasksKey = String.format(TASKS_OPEN_PATTERN, event.tenantId());
+        String member = taskMember(event.calendarId(), event.id());
+        if (event.isOpenTask()) {
+            return redisTemplate.opsForZSet().add(tasksKey, member, (double) event.startTime().getEpochSecond());
+        }
+        if (wasOpenTask || event.isTask()) {
+            return redisTemplate.opsForZSet().remove(tasksKey, member);
+        }
+        return Mono.empty();
+    }
+
+    private static String taskMember(String calendarId, String eventId) {
+        return calendarId + ":" + eventId;
+    }
+
+    /** Open tasks from the {@code tasks:open} ZSET (score = due time), not a full event scan. */
+    @Override
+    public Flux<CalendarEvent> listOpenTasks(String tenantId, Instant dueBefore, Integer limit) {
+        String tasksKey = String.format(TASKS_OPEN_PATTERN, tenantId);
+        Range<Double> range = dueBefore == null
+                ? Range.unbounded()
+                : Range.leftUnbounded(Range.Bound.inclusive((double) dueBefore.getEpochSecond()));
+        Flux<CalendarEvent> tasks = redisTemplate.opsForZSet()
+                .rangeByScore(tasksKey, range)
+                .concatMap(member -> {
+                    int sep = member.indexOf(':');
+                    if (sep <= 0) return Mono.<CalendarEvent>empty();
+                    return getEvent(tenantId, member.substring(0, sep), member.substring(sep + 1));
+                })
+                .filter(CalendarEvent::isOpenTask)
+                .filter(event -> dueBefore == null || event.startTime().isBefore(dueBefore))
+                .sort(Comparator.comparing(CalendarEvent::startTime));
+        return limit != null && limit > 0 ? tasks.take(limit) : tasks;
     }
 
     private CalendarEvent buildEventFromRequest(AppointmentRequest request, Instant startTime, Instant endTime) {
@@ -469,12 +474,5 @@ public class RedisCalendarProvider implements CalendarProvider {
     private static String extractEventId(String zsetKey) {
         int colonIndex = zsetKey.lastIndexOf(":");
         return colonIndex > 0 ? zsetKey.substring(0, colonIndex) : zsetKey;
-    }
-
-    private Instant parseInstant(Object value) {
-        if (value instanceof Instant i) return i;
-        if (value instanceof String s) return Instant.parse(s);
-        if (value instanceof Long l) return Instant.ofEpochSecond(l);
-        throw new IllegalArgumentException("Cannot parse Instant from: " + value);
     }
 }

@@ -27,9 +27,9 @@ class CalendarMcpToolProviderSpec extends Specification {
         provider.getServerName() == "calendar"
     }
 
-    def "provides 8 tools"() {
+    def "provides 11 tools without a reminder service (8 original + get_event, complete_task, list_open_tasks)"() {
         expect:
-        provider.getTools().size() == 8
+        provider.getTools().size() == 11
     }
 
     def "tool names are correct"() {

@@ -130,23 +130,8 @@ public class InMemoryCalendarProvider implements CalendarProvider {
             String id = (event.id() == null || event.id().isEmpty())
                     ? UUID.randomUUID().toString() : event.id();
             Instant now = Instant.now();
-            CalendarEvent stored = CalendarEvent.builder()
+            CalendarEvent stored = event.toBuilder()
                     .id(id)
-                    .tenantId(event.tenantId())
-                    .calendarId(event.calendarId())
-                    .email(event.email())
-                    .title(event.title())
-                    .description(event.description())
-                    .timezone(event.timezone())
-                    .startTime(event.startTime())
-                    .endTime(event.endTime())
-                    .location(event.location())
-                    .attendees(event.attendees())
-                    .organizer(event.organizer())
-                    .status(event.status())
-                    .allDay(event.allDay())
-                    .recurrenceRule(event.recurrenceRule())
-                    .metadata(event.metadata())
                     .createdAt(now)
                     .updatedAt(now)
                     .build();
@@ -179,7 +164,7 @@ public class InMemoryCalendarProvider implements CalendarProvider {
     @Override
     public Mono<CalendarEvent> updateEvent(String tenantId, String calendarId, String eventId, Map<String, Object> updates) {
         return getEvent(tenantId, calendarId, eventId)
-                .switchIfEmpty(Mono.error(new RuntimeException("Event not found: " + eventId)))
+                .switchIfEmpty(Mono.error(() -> CalendarNotFoundException.event(eventId)))
                 .flatMap(event -> Mono.fromCallable(() -> {
                     CalendarEvent updated = applyUpdates(event, updates);
                     events.put(eventKey(updated.tenantId(), eventId), updated);
@@ -328,46 +313,6 @@ public class InMemoryCalendarProvider implements CalendarProvider {
     }
 
     private CalendarEvent applyUpdates(CalendarEvent event, Map<String, Object> updates) {
-        var builder = CalendarEvent.builder()
-                .id(event.id())
-                .tenantId(event.tenantId())
-                .calendarId(event.calendarId())
-                .email(event.email())
-                .title(event.title())
-                .description(event.description())
-                .timezone(event.timezone())
-                .startTime(event.startTime())
-                .endTime(event.endTime())
-                .location(event.location())
-                .attendees(event.attendees())
-                .organizer(event.organizer())
-                .status(event.status())
-                .allDay(event.allDay())
-                .recurrenceRule(event.recurrenceRule())
-                .metadata(event.metadata())
-                .createdAt(event.createdAt())
-                .updatedAt(Instant.now());
-
-        updates.forEach((key, value) -> {
-            switch (key) {
-                case "title" -> builder.title((String) value);
-                case "description" -> builder.description((String) value);
-                case "startTime" -> builder.startTime(parseInstant(value));
-                case "endTime" -> builder.endTime(parseInstant(value));
-                case "location" -> builder.location((String) value);
-                case "status" -> builder.status(EventStatus.valueOf((String) value));
-                case "allDay" -> builder.allDay((Boolean) value);
-                case "organizer" -> builder.organizer((String) value);
-                default -> log.warn("Unknown update field: {}", key);
-            }
-        });
-        return builder.build();
-    }
-
-    private Instant parseInstant(Object value) {
-        if (value instanceof Instant i) return i;
-        if (value instanceof String s) return Instant.parse(s);
-        if (value instanceof Long l) return Instant.ofEpochSecond(l);
-        throw new IllegalArgumentException("Cannot parse Instant from: " + value);
+        return CalendarEventUpdates.apply(event, updates, Instant.now());
     }
 }
