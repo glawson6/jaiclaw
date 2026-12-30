@@ -14,10 +14,6 @@
     <name>JaiClaw :: CLI</name>
     <description>Standalone CLI application for JaiClaw — unified command-line interface</description>
 
-    <properties>
-        <maven.deploy.skip>false</maven.deploy.skip>
-    </properties>
-
     <dependencies>
         <!-- Shared Shell commands (chat, status, login, auth, onboard wizard) -->
         <dependency>

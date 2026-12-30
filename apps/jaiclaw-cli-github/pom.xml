@@ -14,10 +14,6 @@
     <name>JaiClaw :: CLI :: GitHub</name>
     <description>Runnable slash-command dispatcher for GitHub Actions. Fat jar (-exec) invoked by a GitHub Actions workflow on every /-prefixed PR/issue/commit comment. Routes to registered slash-command handlers (/chat, /faq, /summarize, /help). Sessionless — the PR/issue thread itself is the session, re-fetched via GitHub API on each invocation.</description>
 
-    <properties>
-        <maven.deploy.skip>false</maven.deploy.skip>
-    </properties>
-
     <dependencies>
         <!-- The GitHub tools extension: 12 ToolCallbacks + MCP provider + PatGithubClientProvider -->
         <dependency>

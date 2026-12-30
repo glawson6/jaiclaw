@@ -79,6 +79,19 @@ Upgrade guide: [`docs/MIGRATION-2.0.md`](docs/MIGRATION-2.0.md).
   per job. An unknown `toolProfile` is now a tool error listing the valid values. Set the
   ceiling to `CODING` or `FULL` explicitly to keep such jobs.
 
+### Changed — what gets published
+
+- **Nexus and Central publish the same 131 modules.** The examples and the runnable
+  apps (`jaiclaw-gateway-app`, `jaiclaw-shell`, `jaiclaw-cron-manager-app`) are no longer
+  published to Maven Central; they were going there because
+  `central-publishing-maven-plugin` ignores `maven.deploy.skip`. The release commands
+  pass `-Dcentral.publish=true` to keep them out of the reactor. The BOM drops
+  `jaiclaw-gateway-app` and `jaiclaw-shell`.
+- **Seven libraries reach Nexus for the first time:** `jaiclaw-prompt-analyzer` and
+  `jaiclaw-project-scaffolder` (compile dependencies of `jaiclaw-maven-plugin`, which
+  could not be resolved from Nexus), `jaiclaw-rest-cli-architect`, `jaiclaw-skill-creator`,
+  `jaiclaw-perplexity`, `jaiclaw-shell-commands` and `jaiclaw-pipeline-studio`.
+
 ### Added
 
 - **Tool profile for verified, allow-listed webhook senders (opt-in).**

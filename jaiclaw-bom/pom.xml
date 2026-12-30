@@ -377,16 +377,6 @@
             </dependency>
             <dependency>
                 <groupId>io.jaiclaw</groupId>
-                <artifactId>jaiclaw-gateway-app</artifactId>
-                <version>${project.version}</version>
-            </dependency>
-            <dependency>
-                <groupId>io.jaiclaw</groupId>
-                <artifactId>jaiclaw-shell</artifactId>
-                <version>${project.version}</version>
-            </dependency>
-            <dependency>
-                <groupId>io.jaiclaw</groupId>
                 <artifactId>jaiclaw-pipeline-studio</artifactId>
                 <version>${project.version}</version>
             </dependency>

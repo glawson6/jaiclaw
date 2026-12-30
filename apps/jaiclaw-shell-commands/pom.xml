@@ -14,10 +14,6 @@
     <name>JaiClaw :: Shell Commands</name>
     <description>Shared Spring Shell command library for JaiClaw CLI applications</description>
 
-    <properties>
-        <maven.deploy.skip>true</maven.deploy.skip>
-    </properties>
-
     <dependencies>
         <!-- Shell starter (auto-config + Spring Shell + Embabel shell + spring-web) -->
         <dependency>

@@ -2,7 +2,30 @@
 
 Date: 2026-12-01
 Scope: `io.jaiclaw` namespace, release workflow and POMs
-Status: proposed, not yet applied
+Status: **applied 2026-12-30, with one correction** — see §0
+
+## 0. What was applied (2026-12-30)
+
+The design below (keep unwanted modules out of the release reactor behind
+`-Dcentral.publish=true`) is applied, with a different module split:
+
+- **`tools/` stays published.** `jaiclaw-maven-plugin` has compile dependencies on
+  `jaiclaw-prompt-analyzer` and `jaiclaw-project-scaffolder`, so dropping `tools/`
+  from Central (§4.1–4.2 as first written) would have broken the plugin for every
+  consumer. All five tools and their `jaiclaw-tools-cli` parent are libraries.
+- **`jaiclaw-pipeline-studio` stays published** — it is a static-resource library that
+  the docs tell adopters to depend on.
+- **Excluded from Central:** the 44 `jaiclaw-examples` modules and the three runnable
+  apps `jaiclaw-gateway-app`, `jaiclaw-shell`, `jaiclaw-cron-manager-app`. The BOM no
+  longer lists `jaiclaw-gateway-app` or `jaiclaw-shell`.
+- **Nexus matches Central.** `maven.deploy.skip` was removed from the `tools/` and
+  `apps/` aggregators and from `jaiclaw-shell-commands` (it hid seven libraries from
+  Nexus, including the two the plugin needs); it stays on the examples parent and on
+  each runnable app. Both repositories now receive the same 131 modules.
+
+Release reactor: **131 modules**, ending with `jaiclaw-maven-plugin`. Estimated Central
+footprint about 2,400 files — still over the free 1,167, so §6 step 2 (ask Sonatype)
+remains necessary.
 
 ## 1. The problem
 

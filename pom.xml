@@ -45,7 +45,6 @@
         <module>jaiclaw-spring-boot-starter</module>
         <module>jaiclaw-starters</module>
         <module>apps</module>
-        <module>jaiclaw-examples</module>
         <module>jaiclaw-maven-plugin</module>
     </modules>
 
@@ -1159,6 +1158,26 @@
     </build>
 
     <profiles>
+        <!-- Modules built locally, in CI and for Nexus but never published to
+             Maven Central. The release commands pass -Dcentral.publish=true,
+             which turns this profile off and drops them from the reactor.
+             central-publishing-maven-plugin ignores maven.deploy.skip, so keeping
+             them out of the reactor is the only reliable exclusion (and skipping
+             the last module would upload nothing — MDEPLOY-200). apps/pom.xml has
+             the same profile for the runnable apps.
+             See docs/dev/CENTRAL-PUBLISHING-LIMITS-2026-12-01.md. -->
+        <profile>
+            <id>non-central-modules</id>
+            <activation>
+                <property>
+                    <name>!central.publish</name>
+                </property>
+            </activation>
+            <modules>
+                <module>jaiclaw-examples</module>
+            </modules>
+        </profile>
+
         <!--
             Binds the CVE scan to `verify` so it can run as part of a build
             rather than only as an explicitly-typed goal.

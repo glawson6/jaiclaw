@@ -98,7 +98,7 @@ jobs:
           echo "Found notes: $NOTES_FILE"
 
       - name: Deploy to Maven Central
-        run: ./mvnw -B -Prelease deploy -DskipTests
+        run: ./mvnw -B -Prelease deploy -DskipTests -Dcentral.publish=true
         env:
           MAVEN_OPTS: '-Xmx2g'
           # Loaded by the "Load secrets from 1Password" step above and

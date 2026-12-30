@@ -14,17 +14,30 @@
     <packaging>pom</packaging>
     <name>JaiClaw :: Apps</name>
 
-    <properties>
-        <maven.deploy.skip>true</maven.deploy.skip>
-    </properties>
-
+    <!-- Libraries and the CLI are published (Nexus and Central). The runnable
+         apps ship as container images: each sets maven.deploy.skip for Nexus,
+         and the profile below keeps them out of the Central release reactor. -->
     <modules>
         <module>jaiclaw-shell-commands</module>
-        <module>jaiclaw-gateway-app</module>
-        <module>jaiclaw-shell</module>
         <module>jaiclaw-cli</module>
         <module>jaiclaw-cli-github</module>
-        <module>jaiclaw-cron-manager-app</module>
         <module>jaiclaw-pipeline-studio</module>
     </modules>
+
+    <profiles>
+        <!-- See the root pom profile of the same id. -->
+        <profile>
+            <id>non-central-modules</id>
+            <activation>
+                <property>
+                    <name>!central.publish</name>
+                </property>
+            </activation>
+            <modules>
+                <module>jaiclaw-gateway-app</module>
+                <module>jaiclaw-shell</module>
+                <module>jaiclaw-cron-manager-app</module>
+            </modules>
+        </profile>
+    </profiles>
 </project>
