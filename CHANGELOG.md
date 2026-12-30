@@ -12,9 +12,7 @@ hints, full lists of new examples), see `releases/release-X.Y.Z.md`.
 ## [Unreleased]
 
 Next on the `1.5.0-SNAPSHOT` line. Owed: Part E Logto adapter; per-tool OAuth scopes;
-the A2A / checkpoint scope in `docs/issues/IMPLEMENTATION-PLAN-1.3.0.md`; webhook
-verification on by default (SEV-006) and the calendar part of SEV-002, which land after
-in-progress channel and calendar work.
+the A2A / checkpoint scope in `docs/issues/IMPLEMENTATION-PLAN-1.3.0.md`.
 
 ### Changed (breaking) — the 2026-11-16 HIGH findings
 
@@ -32,6 +30,14 @@ Upgrade guide: [`docs/MIGRATION-1.5.md`](docs/MIGRATION-1.5.md).
   `jaiclaw.security.production=true`.
 - **Blank roles never admit anonymous callers (SEV-005);** under `mode: none` the admin,
   GDPR and Pipeline Studio routes now return 403.
+- **Webhook signature verification on by default (SEV-006, SEV-064).** Telegram
+  (`verify-webhook`), Slack and LINE (`verify-signature`) and Discord Interactions
+  (`verify-signature`) now verify by default. An enabled channel that receives webhooks fails
+  startup when its secret is missing, naming the property; polling Telegram, Socket-Mode Slack
+  and a Gateway-WebSocket Discord bot need none. LINE and Discord refuse requests with a
+  missing signature header. Turning verification off logs a WARN. The gateway app now honours
+  `DISCORD_USE_GATEWAY` (it was hard-coded to false).
+- **Calendar tools no longer take `tenantId` from the model (SEV-002).**
 - **Pipeline triggers run as the caller's tenant (SEV-001/002):** a foreign tenant
   needs `jaiclaw.pipeline.http-trigger.tenant-override-role`; pipeline tools no longer
   take `tenantId`.

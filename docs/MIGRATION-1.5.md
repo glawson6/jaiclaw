@@ -201,8 +201,26 @@ Java SDK (2.75). If you pin either one yourself, pin both.
 | `MessagingMcpProperties` | new components; use `MessagingMcpProperties.defaults()` |
 | `McpServerProperties.McpServerEntry` | seven-field constructor replaced by `McpServerEntry.of(...)` |
 
-## Still to come in 1.5.0
+## 11. Webhook signature verification is on by default
 
-Webhook signature verification on by default for Telegram, Slack and LINE (SEV-006), and the
-calendar tools dropping `tenantId` (SEV-002, calendar part), land once in-progress channel and
-calendar work is merged; this guide will be updated then.
+**What changed.** Verification now defaults to `true` for Telegram (`verify-webhook`), Slack and
+LINE (`verify-signature`) and Discord Interactions (`verify-signature`). An *enabled* channel that
+*receives webhooks* fails startup when its secret is missing, naming the property:
+
+| Channel | Webhook mode when | Secret property (gateway env var) |
+|---|---|---|
+| Telegram | `webhook-url` is set | `jaiclaw.channels.telegram.webhook-secret-token` (`TELEGRAM_WEBHOOK_SECRET_TOKEN`) |
+| Slack | Events API (no `app-token`) | `jaiclaw.channels.slack.signing-secret` |
+| LINE | always | `jaiclaw.channels.line.channel-secret` |
+| Discord | `use-gateway: false` (Interactions) | `jaiclaw.channels.discord.public-key` (`DISCORD_PUBLIC_KEY`) |
+
+Polling Telegram, Socket-Mode Slack and a Gateway-WebSocket Discord bot need no secret. LINE and
+Discord now refuse a request whose signature header is missing or empty. Setting a `verify-*`
+property to `false` still works and logs a WARN; the `security-hardened` profile no longer needs to
+set them. Code that builds `DiscordConfig` or `LineConfig` with the legacy constructors gets
+verification on and must supply the key. The gateway app now honours `DISCORD_USE_GATEWAY`.
+
+## 12. Calendar tools take the tenant from the session
+
+The calendar agent tools no longer offer `tenantId` to the model; a value sent anyway is ignored and
+the session's tenant (or the configured default) is used.
