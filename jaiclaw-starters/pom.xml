@@ -35,6 +35,7 @@
         <module>jaiclaw-starter-k8s-monitor</module>
         <module>jaiclaw-starter-cron</module>
         <module>jaiclaw-starter-calendar</module>
+        <module>jaiclaw-starter-reminders</module>
         <module>jaiclaw-starter-camel</module>
         <module>jaiclaw-starter-rules</module>
         <module>jaiclaw-starter-email</module>

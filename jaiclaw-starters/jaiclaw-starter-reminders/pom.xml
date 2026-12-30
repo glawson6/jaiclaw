@@ -1,0 +1,48 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <modelVersion>4.0.0</modelVersion>
+
+    <parent>
+        <groupId>io.jaiclaw</groupId>
+        <artifactId>jaiclaw-starters</artifactId>
+        <version>1.5.0-SNAPSHOT</version>
+    </parent>
+
+    <artifactId>jaiclaw-starter-reminders</artifactId>
+    <packaging>pom</packaging>
+    <name>JaiClaw :: Starter :: Reminders</name>
+    <description>JaiClaw starter for a reminder client: due-reminder dispatcher, escalation, LLM agenda /
+        follow-up / weekly-review jobs, macOS notification channel and remote MCP tools. The application
+        supplies one ReminderProvider bean (in-process jaiclaw-calendar or a remote client).</description>
+
+    <dependencies>
+        <!-- Explicit versions: these modules are managed by jaiclaw-bom, not (yet) by the root
+             jaiclaw-parent dependencyManagement. -->
+        <dependency>
+            <groupId>io.jaiclaw</groupId>
+            <artifactId>jaiclaw-reminders</artifactId>
+            <version>${project.version}</version>
+        </dependency>
+        <dependency>
+            <groupId>io.jaiclaw</groupId>
+            <artifactId>jaiclaw-calendar-api</artifactId>
+            <version>${project.version}</version>
+        </dependency>
+        <dependency>
+            <groupId>io.jaiclaw</groupId>
+            <artifactId>jaiclaw-cron</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>io.jaiclaw</groupId>
+            <artifactId>jaiclaw-channel-macos</artifactId>
+            <version>${project.version}</version>
+        </dependency>
+        <!-- Remote MCP servers' tools (e.g. a calendar server) for the agent and the LLM jobs -->
+        <dependency>
+            <groupId>io.jaiclaw</groupId>
+            <artifactId>jaiclaw-mcp-client</artifactId>
+        </dependency>
+    </dependencies>
+</project>

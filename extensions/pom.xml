@@ -36,6 +36,7 @@
         <module>jaiclaw-cron-manager</module>
         <module>jaiclaw-calendar-api</module>
         <module>jaiclaw-calendar</module>
+        <module>jaiclaw-reminders</module>
         <module>jaiclaw-messaging</module>
         <module>jaiclaw-discord-tools</module>
         <module>jaiclaw-slack-tools</module>
