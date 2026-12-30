@@ -17,9 +17,12 @@ class BundledSkillsSecuritySpec extends Specification {
     SkillSecurityScanner scanner = new SkillSecurityScanner()
 
     private static Path bundledSkillsDir() {
-        def url = BundledSkillsSecuritySpec.classLoader.getResource("skills")
-        assert url != null : "bundled skills directory not on the test classpath"
-        Paths.get(url.toURI())
+        // test-classes also has a skills/ dir (SkillLoaderSpec fixtures); scan the shipped one
+        def dirs = BundledSkillsSecuritySpec.classLoader.getResources("skills").toList()
+                .collect { Paths.get(it.toURI()) }
+        def shipped = dirs.find { Files.isRegularFile(it.resolve("skill-security-scan/SKILL.md")) }
+        assert shipped != null : "bundled skills directory not on the test classpath: ${dirs}"
+        shipped
     }
 
     def "no bundled skill has a HIGH or CRITICAL finding"() {

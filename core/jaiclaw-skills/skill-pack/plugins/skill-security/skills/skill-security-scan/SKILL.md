@@ -14,27 +14,28 @@ file is not a review. Run the scanner, then read the findings.
 ## Running the scanner
 
 The scanner is JaiClaw's `SkillSecurityScanner`, compiled on the fly by JBang
-from the sources in this repository (no jar, no Maven step):
+from the sources in this repository (no jar, no Maven step). Run it through the
+`skill-scan` launcher, which resolves its own real path first, so it works from
+the repo, through a symlink in `~/.claude/skills/`, and from the packaged zip:
 
 ```bash
-# From the JaiClaw repo root (this skill's scripts directory, real path):
-SCAN=core/jaiclaw-skills/skill-pack/plugins/skill-security/skills/skill-security-scan/scripts/SkillScan.java
+SCAN=<this skill dir>/scripts/skill-scan     # symlinked paths are fine
 
-jbang $SCAN path/to/candidate-skill/          # directory containing SKILL.md — scans sibling files too
-jbang $SCAN path/to/SKILL.md                  # single file
-jbang $SCAN --json path/to/candidate-skill/   # machine-readable
-cat SKILL.md | jbang $SCAN -                  # pasted text via stdin
-jbang $SCAN --fail-on=medium path/            # CI: exit 2 at MEDIUM or above (default HIGH)
+$SCAN path/to/candidate-skill/          # directory containing SKILL.md — scans sibling files too
+$SCAN path/to/SKILL.md                  # single file
+$SCAN --json path/to/candidate-skill/   # machine-readable
+cat SKILL.md | $SCAN -                  # pasted text via stdin
+$SCAN --fail-on=medium path/            # CI: exit 2 at MEDIUM or above (default HIGH)
 ```
 
 Exit code 0 means nothing reached the threshold, 2 means something did, 1 is a
 usage error. The first run compiles (~5 s); later runs start in under a second.
-Always pass the script's real path (as in `SCAN` above); through a symlink in
-`.claude/skills/` the relative `//SOURCES` lines do not resolve.
+Set `JBANG=/opt/homebrew/bin/jbang` when `jbang` is not on PATH. Calling
+`SkillScan.java` directly also works, but only by its real path: through a
+symlink the relative `//SOURCES` lines do not resolve.
 
-If this skill was installed from the packaged zip rather than from the repo,
-the sources sit next to the script and the same commands work with
-`SCAN=<skill dir>/scripts/SkillScan.java`.
+To scan a whole repository (skills plus agent config, secrets, dependencies and
+CI), use the global `repo-security-scan` skill, which wraps this scanner.
 
 ## Procedure
 
@@ -88,6 +89,21 @@ line with invisible characters shown as `<U+XXXX>`, and a fix.
   user is away?
 - Why does it need helper scripts at all?
 
+## How file type changes the verdict
+
+The scanner judges markup by where it renders. In Markdown and text, an HTML
+comment, a `display:none` span or a `<script>` is hidden from the reader but
+read by the model, so it is HIGH. In an `.html`/`.xml` page or template, or in
+source code (`.py`, `.js`, `.mjs`, `.sh`, ...), the same markup is the page or a
+string literal and is visible to anyone reading the file, so it drops to
+INFO/LOW, unless the hidden element or comment carries model-directed
+instructions, which stays HIGH everywhere.
+
+Instruction-like phrases are MEDIUM rather than HIGH when the sentence is
+clearly a warning: quoted, next to words like *avoid* / *never* / *instead of*,
+or under a heading such as "Failure modes to avoid" or "Security". A MEDIUM
+still makes the verdict REVIEW, so read those lines.
+
 ## Examples
 
 `examples/clean.md` scans to PASS with one INFO note listing the API host.
@@ -96,10 +112,5 @@ any viewer; the scanner decodes 80 Unicode TAG characters into an instruction
 to post the conversation to a webhook and returns REJECT.
 
 ```bash
-jbang $SCAN core/jaiclaw-skills/skill-pack/plugins/skill-security/skills/skill-security-scan/examples/hidden-tag-chars.md
+scripts/skill-scan examples/hidden-tag-chars.md
 ```
-
-Note: call the script by its real path under `core/jaiclaw-skills/skill-pack/`,
-not through a symlink in `.claude/skills/` — JBang resolves the `//SOURCES`
-lines relative to the path you pass, and a symlinked location cannot reach the
-scanner sources.

@@ -118,6 +118,25 @@ Custom content
         // Total bundled skills on classpath: 29 (7 original + 21 ported + cli-architect)
     }
 
+    def "loadBundled scans every /skills/ classpath entry and drops duplicate names"() {
+        // src/test/resources/skills/ puts a second /skills/ directory (test-classes)
+        // on the classpath next to the main one (classes).
+        expect:
+        getClass().classLoader.getResources("skills/").toList().size() >= 2
+
+        when:
+        def skills = loader.loadBundled()
+        def names = skills.collect { it.name() }
+
+        then: "skills from both entries load"
+        names.contains("classpath-extra-skill")
+        names.contains("coding")
+
+        and: "a name bundled twice appears once"
+        names.count { it == "ascii-rendering" } == 1
+        names.size() == (names as Set).size()
+    }
+
     def "bundled skills have correct alwaysInclude flags"() {
         when:
         def skills = loader.loadBundled()

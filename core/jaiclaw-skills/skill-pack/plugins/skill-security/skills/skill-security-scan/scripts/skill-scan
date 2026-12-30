@@ -1,0 +1,24 @@
+#!/usr/bin/env bash
+# Runs SkillScan.java by its physical path. JBang resolves the //SOURCES lines
+# relative to the path it is given, so calling the script through a symlinked
+# skill directory (e.g. ~/.claude/skills/skill-security-scan -> this repo)
+# cannot reach the scanner sources. This launcher resolves its own real
+# location first, so it works from the repo, from a symlink and from the zip.
+#
+#   skill-scan [--json] [--fail-on=info|low|medium|high|critical] <path>... | -
+#
+# Set JBANG to the jbang binary when it is not on PATH (Claude Desktop does
+# not inherit the shell PATH on macOS).
+set -euo pipefail
+
+self="${BASH_SOURCE[0]}"
+while [ -L "$self" ]; do
+    target="$(readlink "$self")"
+    case "$target" in
+        /*) self="$target" ;;
+        *)  self="$(dirname "$self")/$target" ;;
+    esac
+done
+dir="$(cd -P "$(dirname "$self")" && pwd -P)"
+
+exec "${JBANG:-jbang}" "$dir/SkillScan.java" "$@"

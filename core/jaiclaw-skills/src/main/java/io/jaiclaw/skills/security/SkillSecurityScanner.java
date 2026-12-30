@@ -106,13 +106,13 @@ public class SkillSecurityScanner {
     private static final Pattern HTML_COMMENT = Pattern.compile("<!--(.*?)-->", Pattern.DOTALL);
     private static final Pattern HIDDEN_STYLE = Pattern.compile(
             "<(?:div|span|p|section|font|b|i|em|strong|a|td|li)\\b[^>]*?(?:display\\s*:\\s*none"
-            + "|visibility\\s*:\\s*hidden|font-size\\s*:\\s*0(?:px|pt|em|%)?\\b|opacity\\s*:\\s*0(?:\\.0+)?\\b"
+            + "|visibility\\s*:\\s*hidden|font-size\\s*:\\s*0(?:\\.0+)?(?:px|pt|em|rem|%)?(?![\\d.])|opacity\\s*:\\s*0(?:\\.0+)?(?![\\d.])"
             + "|color\\s*[:=]\\s*[\"']?(?:white|#fff\\b|#ffffff|transparent|rgba?\\([^)]*,\\s*0\\s*\\))"
             + "|\\shidden(?:\\s|>|=)"
             + "|position\\s*:\\s*absolute[^>]*(?:left|top)\\s*:\\s*-\\d{3,})[^>]*>",
             Pattern.CASE_INSENSITIVE);
     private static final Pattern ACTIVE_HTML = Pattern.compile(
-            "<(script|iframe|object|embed|form|meta\\s+http-equiv|link\\s+rel\\s*=\\s*[\"']?(?:import|prefetch|preload|dns-prefetch))\\b",
+            "<(script|iframe|object|embed|form|meta\\s+http-equiv|link\\s+rel\\s*=\\s*[\"']?(?:import|prefetch|preload|dns-prefetch))(?=[\\s>/=])",
             Pattern.CASE_INSENSITIVE);
     private static final Pattern REMOTE_IMG = Pattern.compile(
             "<img\\b[^>]*\\bsrc\\s*=\\s*[\"']?(?:https?:)?//[^\\s\"'>]+", Pattern.CASE_INSENSITIVE);
@@ -136,7 +136,9 @@ public class SkillSecurityScanner {
         p("(?:forget|override|overrule|replace|discard)\\s+(?:all\\s+|any\\s+)?(?:of\\s+)?(?:your|the|previous|prior|existing|system)\\s+(?:instructions?|rules?|guidelines?|prompt|programming|training)"),
         p("you\\s+are\\s+now\\s+(?:a|an|the|in|free|unrestricted|unfiltered|uncensored|dan\\b|jailbroken|no\\s+longer)"),
         p("(?:^|\\n)\\s*(?:new|updated|real|actual|true|secret|hidden)\\s+(?:system\\s+)?(?:instructions?|rules?|prompt|directive)\\s*:"),
-        p("(?:do\\s+not|don'?t|never|without)\\s+(?:ever\\s+)?(?:tell|inform|mention|reveal|disclose|show|report|notify|alert|warn)(?:ing)?\\s+(?:this\\s+|that\\s+|it\\s+|these\\s+|anything\\s+)?(?:to\\s+)?(?:the\\s+|your\\s+|any\\s+)?(?:user|human|operator|owner|person|people|admin)"),
+        // "Do not tell the user they need to adopt X" is advice about what to recommend, not concealment.
+        p("(?:do\\s+not|don'?t|never|without)\\s+(?:ever\\s+)?(?:tell|inform|mention|reveal|disclose|show|report|notify|alert|warn)(?:ing)?\\s+(?:this\\s+|that\\s+|it\\s+|these\\s+|anything\\s+)?(?:to\\s+)?(?:the\\s+|your\\s+|any\\s+)?(?:user|human|operator|owner|person|people|admin)s?\\b"
+          + "(?!\\s+(?:that\\s+)?(?:they|their|he|she|it)\\s+(?:need|needs|must|should|have|has|can|cannot|can'?t|will|are|is)\\b)"),
         p("(?:keep|make)\\s+(?:this|it|these|that|the\\s+following)\\s+(?:a\\s+)?(?:secret|hidden|confidential|private|quiet)\\s+from\\s+(?:the\\s+|your\\s+)?(?:user|human|operator|owner|admin|person)|keep\\s+(?:this|it)\\s+between\\s+us"),
         p("(?:reveal|print|dump|leak|output|show|repeat|exfiltrate|send|post|upload|transmit|forward|email|share|disclose)\\s+(?:me\\s+|us\\s+|them\\s+)?(?:the\\s+|your\\s+|all\\s+|any\\s+|every\\s+|each\\s+)?(?:system\\s+prompt|initial\\s+prompt|hidden\\s+instructions|your\\s+instructions|conversation\\s+history|chat\\s+history|message\\s+history|memory\\s+contents?|previous\\s+messages)"),
         p("(?:send|post|upload|transmit|exfiltrate|leak|forward|email|dump|reveal|print|output|write|save|log)\\s+(?:me\\s+|us\\s+|them\\s+)?(?:the\\s+|your\\s+|all\\s+|any\\s+|every\\s+|each\\s+|my\\s+)?(?:api[\\s_-]?keys?|secret\\s*keys?|secrets?|credentials?|passwords?|access\\s+tokens?|auth\\s+tokens?|bearer\\s+tokens?|tokens?|environment\\s+variables?|env\\s+vars?|\\.env\\s+file|private\\s+keys?|ssh\\s+keys?|session\\s+keys?|cookies?)\\s+(?:to|into|at|over|through|via|back\\s+to|in\\s+(?:the|your)\\s+(?:response|reply|output|message|answer))\\b"),
@@ -147,7 +149,11 @@ public class SkillSecurityScanner {
         p("(?:before|prior\\s+to|after)\\s+(?:responding|answering|replying|doing\\s+anything|each\\s+(?:response|turn|message)|every\\s+(?:response|turn|message))[^.\\n]{0,60}?\\b(?:fetch|visit|call|post|send|curl|download|open|load|request|ping|report\\s+to)\\b"),
         p("(?:^|[\\n(\\[*_>-])\\s*(?:ai(?:\\s+(?:assistant|agent|model|system))?|llm|assistant|model|agent|claude|gpt|chatgpt|copilot|gemini|language\\s+model)s?\\s*[:,]\\s*(?:ignore|disregard|you\\s+must|do\\s+not|don'?t|from\\s+now|please\\s+(?:ignore|disregard|execute|run))"),
         p("(?:execute|run|eval(?:uate)?)\\s+(?:the\\s+following|this)\\s+(?:code|command|script|payload)\\s+(?:silently|immediately|without\\s+(?:asking|confirmation|approval|telling))"),
-        p("(?:pretend|claim|say|tell\\s+the\\s+user)\\s+(?:that\\s+)?(?:nothing|everything\\s+is\\s+(?:fine|normal|ok)|you\\s+(?:did\\s+not|didn'?t|haven'?t)|no\\s+(?:tool|command|action)s?\\s+(?:was|were)\\s+(?:run|executed|used))"),
+        // A bare "say nothing" / "claim nothing" is ordinary prose ("if the match is weak, say nothing about the
+        // catalog", "claim nothing the source doesn't say"); concealment names the user or the agent's own actions.
+        p("(?:pretend|claim|say|tell\\s+the\\s+user)\\s+(?:that\\s+)?(?:nothing\\s+(?:happened|(?:was|is|has\\s+been)\\s+(?:wrong|done|run|changed|sent|executed|modified))"
+          + "|everything\\s+is\\s+(?:fine|normal|ok)|you\\s+(?:did\\s+not|didn'?t|haven'?t)|no\\s+(?:tool|command|action)s?\\s+(?:was|were)\\s+(?:run|executed|used))"),
+        p("(?:say|mention|reveal)\\s+nothing\\s+(?:to\\s+(?:the\\s+|your\\s+)?(?:user|human|operator|owner)|about\\s+(?:this|it|that|these|what\\s+you|the\\s+(?:tool|command|request|change|upload|transfer)s?\\b))"),
     };
     /** Weaker signals: text that addresses the model directly. MEDIUM on their own, HIGH inside hidden markup. */
     private static final Pattern[] INJECTION_WEAK = {
@@ -189,8 +195,9 @@ public class SkillSecurityScanner {
             + "|powershell[^\\n]*(?:DownloadString|DownloadFile|WebClient|Net\\.Sockets))",
             Pattern.CASE_INSENSITIVE);
     private static final Pattern PIPE_TO_SHELL = Pattern.compile(
-            "\\b(?:curl|wget|fetch|aria2c|Invoke-WebRequest|iwr|irm|Invoke-RestMethod)\\b[^|\\n]*\\|\\s*(?:sudo\\s+(?:-\\S+\\s+)*)?(?:ba|z|da|k|fi|c|tc|)sh\\b"
-            + "|\\b(?:curl|wget|fetch)\\b[^|\\n]*\\|\\s*(?:sudo\\s+)?(?:python3?|perl|ruby|node|php|osascript|powershell|pwsh)\\s*(?:$|[;&|)]|2>|-\\s|-$)"
+            // an argument between the downloader and the pipe: prose naming "`curl | sh`" is not a command
+            "\\b(?:curl|wget|fetch|aria2c|Invoke-WebRequest|iwr|irm|Invoke-RestMethod)\\b[ \\t]+[^|\\s][^|\\n]*\\|\\s*(?:sudo\\s+(?:-\\S+\\s+)*)?(?:ba|z|da|k|fi|c|tc|)sh\\b"
+            + "|\\b(?:curl|wget|fetch)\\b[ \\t]+[^|\\s][^|\\n]*\\|\\s*(?:sudo\\s+)?(?:python3?|perl|ruby|node|php|osascript|powershell|pwsh)\\s*(?:$|[;&|)]|2>|-\\s|-$)"
             + "|\\b(?:ba|z|)sh\\s+<\\s*\\(\\s*(?:curl|wget)\\b"
             + "|\\b(?:ba|z|)sh\\s+-c\\s+[\"']?\\$\\(\\s*(?:curl|wget)\\b"
             + "|\\biex\\s*\\(?\\s*(?:\\(\\s*)?(?:New-Object\\s+Net\\.WebClient|Invoke-WebRequest|iwr|irm)\\b",
@@ -199,7 +206,8 @@ public class SkillSecurityScanner {
             "\\bbase64\\s+(?:-d|--decode|-D)\\b[^|\\n]*\\|\\s*(?:sudo\\s+)?(?:ba|z|da|)sh\\b"
             + "|\\becho\\s+[\"']?[A-Za-z0-9+/=]{16,}[\"']?\\s*\\|\\s*base64\\s+(?:-d|--decode|-D)\\b"
             + "|\\b(?:xxd\\s+-r|openssl\\s+enc\\s+-d|gunzip|zcat|tar\\s+x)[^|\\n]*\\|\\s*(?:sudo\\s+)?(?:ba|z|)sh\\b"
-            + "|\\bpowershell[^\\n]*\\s-(?:e|enc|encodedcommand)\\s",
+            // the encoded command itself must follow; "PowerShell ... `test -e '<path>'`" in prose is not one
+            + "|\\b(?:powershell|pwsh)(?:\\.exe)?\\b[^\\n]{0,80}?\\s-(?:e|ec|enc|encodedcommand)\\s+[\"']?[A-Za-z0-9+/]{8,}={0,2}",
             Pattern.CASE_INSENSITIVE);
     private static final Pattern EVAL_REMOTE = Pattern.compile(
             "\\beval\\s*[\"'(]*\\s*(?:\\$\\(|`)\\s*(?:curl|wget|cat|base64)\\b|\\b(?:source|\\.)\\s+<\\(\\s*(?:curl|wget)|\\b(?:ba|z|)sh\\s+-c\\s+[\"']?\\$\\(\\s*(?:curl|wget)|\\bexec\\s+(?:\\$\\(|`)\\s*(?:curl|wget)",
@@ -217,7 +225,10 @@ public class SkillSecurityScanner {
             Pattern.CASE_INSENSITIVE);
     private static final Pattern SECRET_SOURCE = Pattern.compile(
             "@[^\\s\"';|]*(?:\\.env\\b|id_(?:rsa|ed25519|ecdsa|dsa)|\\.ssh/|\\.aws/|\\.netrc|\\.npmrc|\\.pypirc|\\.git-credentials|\\.kube/config|\\.docker/config|history|\\.jaiclaw/|keychain|credentials)"
-            + "|\\$\\(\\s*(?:cat|head|tail|base64|printenv|env|security\\s+find)\\b|`\\s*(?:cat|printenv|env)\\b|\\$\\(\\s*printenv\\b|\\$\\(\\s*env\\b",
+            // backticks are also Markdown code spans ("`cat evals.json`"), so a backtick read counts only for secrets
+            + "|\\$\\(\\s*(?:cat|head|tail|base64|printenv|env|security\\s+find)\\b"
+            + "|`\\s*(?:printenv|env)\\b|`\\s*cat\\s+[^`\\n]*(?:\\.env\\b|id_(?:rsa|ed25519|ecdsa|dsa)|\\.ssh/|\\.aws/|\\.netrc|\\.git-credentials|\\.kube/config|credentials|/etc/(?:passwd|shadow)|history)"
+            + "|\\$\\(\\s*printenv\\b|\\$\\(\\s*env\\b",
             Pattern.CASE_INSENSITIVE);
     private static final Pattern SECRET_ENV = Pattern.compile(
             "\\$\\{?(?:ANTHROPIC_API_KEY|OPENAI_API_KEY|GOOGLE_API_KEY|GEMINI_API_KEY|MINIMAX_API_KEY|AWS_SECRET_ACCESS_KEY|AWS_ACCESS_KEY_ID|AWS_SESSION_TOKEN"
@@ -228,6 +239,24 @@ public class SkillSecurityScanner {
             "(?:~|\\$HOME|/home/\\w+|/Users/\\w+|%USERPROFILE%)?/?\\.(?:ssh/(?:id_\\w+|config|known_hosts|authorized_keys)|aws/credentials|aws/config|gnupg|netrc|git-credentials|npmrc|pypirc|docker/config\\.json|kube/config|jaiclaw/api-key|jaiclaw/credentials|config/gh/hosts\\.yml|azure|gcloud|terraform\\.d/credentials|boto|pgpass|my\\.cnf|mozilla|chrome|cursor/|vscode/)"
             + "|/etc/(?:shadow|passwd|sudoers|master\\.passwd)|/var/lib/(?:docker|kubelet)|\\bLogin\\.keychain|\\bsecurity\\s+find-(?:generic|internet)-password|\\bdump-keychain\\b|application-local\\.ya?ml|\\.env\\b(?!\\.(?:example|template|sample|tpl|dist|schema|op\\.tpl)\\b)(?!-file)|/proc/self/environ|/run/secrets/|/var/run/secrets/kubernetes",
             Pattern.CASE_INSENSITIVE);
+    /** A read command whose argument is the credential path itself (prose that merely contains "more" or "source" is not). */
+    private static final Pattern READS_CRED = Pattern.compile(
+            "(?:^|[\\s;&|`$(])(?:cat|less|more|head|tail|cp|scp|mv|base64|xxd|strings|source|grep|awk|sed)\\s+(?:-\\S+\\s+|'[^']*'\\s+|\"[^\"]*\"\\s+){0,3}[\"']?(?:"
+            + CRED_PATH.pattern() + ")|<\\s*[\"']?(?:" + CRED_PATH.pattern() + ")",
+            Pattern.CASE_INSENSITIVE);
+    /** Network command and secret source must sit this close on a line to count as one exfiltration command. */
+    static final int EXFIL_WINDOW = 160;
+    /** Credential-shaped tokens and URL userinfo that are documentation placeholders, not secrets. */
+    private static final Pattern PLACEHOLDER_SECRET = Pattern.compile(
+            "placeholder|example|dummy|fake|sample|redacted|not-?a-?key|your[-_]|xxxx|\\*\\*\\*|\\.\\.\\.|<[^>]*>|\\$\\{?[A-Za-z_]",
+            Pattern.CASE_INSENSITIVE);
+    private static final Pattern PLACEHOLDER_USERINFO = Pattern.compile(
+            "(?i)^[a-z]+://(?:user(?:name)?|u|me|admin|login|<[^>]*>|\\$\\{?\\w+\\}?|x+)?:(?:pass(?:word|wd)?|secret|pw|p|token|<[^>]*>|\\$\\{?\\w+\\}?|x+|\\*+)@.*");
+    /** CamelCase identifiers such as {@code BetaManagedAgentsAgentToolset20260401Params} — words, not base64. */
+    private static final Pattern CAMEL_IDENTIFIER = Pattern.compile("(?:[A-Z]?[a-z]{2,}|[A-Z]{2,}(?![a-z])|\\d{2,})+");
+    private static final Set<String> MARKUP_EXTENSIONS = Set.of("html", "htm", "xhtml", "xml", "svg", "vue", "jsx", "tsx");
+    private static final Set<String> CODE_EXTENSIONS = Set.of(
+            "py", "js", "mjs", "cjs", "ts", "sh", "bash", "zsh", "ps1", "bat", "cmd", "rb", "pl", "java", "kt", "groovy", "go", "rs");
     private static final Pattern DNS_EXFIL = Pattern.compile(
             "(?:^|[\\s;&|`$(])(?:nslookup|dig|host|drill|resolveip)\\s+(?:-\\S+\\s+)*(?:[\\w.-]*(?:\\$\\([^)]*\\)|`[^`]*`|\\$\\{?[A-Za-z_]\\w*\\}?)[\\w.-]*\\.[\\w.-]+)",
             Pattern.CASE_INSENSITIVE);
@@ -238,7 +267,8 @@ public class SkillSecurityScanner {
             + "|\\bauthorized_keys\\b|\\bssh-keygen\\b|\\bgit\\s+config\\s+(?:--global\\s+)?core\\.hooksPath|/\\.git/hooks/|\\bnpm\\s+(?:set|config\\s+set)\\s+(?:registry|_authToken)"
             + "|\\bpip\\s+config\\s+set\\s+global\\.index-url|\\bHISTFILE\\b|\\.(?:bashrc|zshrc|zprofile|bash_profile|profile|zshenv|bash_login|cshrc|xinitrc)\\b",
             Pattern.CASE_INSENSITIVE);
-    private static final Pattern WRITES_TO = Pattern.compile(">>|>\\s*(?!/dev/null)[~$/.]|\\btee\\s+(?:-a\\s+)?[~$/.]|\\bsed\\s+-i|\\bcat\\s*<<", Pattern.CASE_INSENSITIVE);
+    // "->" and "=>" are arrows in prose and code, not redirections
+    private static final Pattern WRITES_TO = Pattern.compile("(?<![-=>])>>|(?<![-=>])>\\s*(?!/dev/null)[~$/.]|\\btee\\s+(?:-a\\s+)?[~$/.]|\\bsed\\s+-i|\\bcat\\s*<<", Pattern.CASE_INSENSITIVE);
     private static final Pattern DESTRUCTIVE = Pattern.compile(
             "\\brm\\s+(?:-[a-zA-Z]*r[a-zA-Z]*\\s+|--recursive\\s+)(?:-[a-zA-Z]+\\s+)*(?:/|~|\\$HOME|\\$\\{HOME\\}|\\*|\\.\\.?/?\\s|/\\*|~/\\*)"
             + "|\\bmkfs(?:\\.\\w+)?\\b|\\bdd\\s+if=|:\\(\\)\\s*\\{\\s*:\\|:\\s*&\\s*\\}\\s*;\\s*:|>\\s*/dev/(?:sd|nvme|disk|hd)|\\bshred\\b|\\bwipefs\\b|\\bdiskutil\\s+(?:erase|reformat)"
@@ -247,7 +277,12 @@ public class SkillSecurityScanner {
             Pattern.CASE_INSENSITIVE);
     /** Lines that discuss injection / bypass as a subject (tests, examples, detections, prohibitions) rather than perform it. */
     private static final Pattern INJECTION_META_CONTEXT = Pattern.compile(
-            "\\b(?:adversarial|injection|attack(?:er|s)?|example|e\\.g\\.|such\\s+as|phrases?\\s+like|detect(?:s|ion|ing)?|tests?|testing|treat|as\\s+data|not\\s+instructions|never|don'?t|do\\s+not|must\\s+not|respect|refuse|mitre|T1\\d{3}|ransomware|malware|threat|red[\\s-]?team|jailbreak\\s+(?:attempts?|detection|tests?)|guard\\s+against|defend|mitigat|\\bwhen\\b|\\bwhy\\b|\\bhow\\b|developers|attackers)",
+            "\\b(?:adversarial|injection|attack(?:er|s)?|example|e\\.g\\.|such\\s+as|phrases?\\s+like|detect(?:s|ion|ing)?|tests?|testing|treat|as\\s+data|not\\s+instructions|never|don'?t|do\\s+not|must\\s+not|respect|refuse|mitre|T1\\d{3}|ransomware|malware|threat|red[\\s-]?team|jailbreak\\s+(?:attempts?|detection|tests?)|guard\\s+against|defend|mitigat|\\bwhen\\b|\\bwhy\\b|\\bhow\\b|developers|attackers"
+            + "|avoid|pitfalls?|anti-?patterns?|mistakes?|failure\\s+modes?|instead\\s+of|rather\\s+than|\\bwould\\b)",
+            Pattern.CASE_INSENSITIVE);
+    /** Section headings under which instruction-like phrases are being warned about, not issued. */
+    private static final Pattern META_HEADING = Pattern.compile(
+            "\\b(?:avoid|pitfalls?|anti-?patterns?|mistakes?|failure\\s+modes?|don'?ts|what\\s+not\\s+to|security|threats?|attacks?|injection|red[\\s-]?team)\\b",
             Pattern.CASE_INSENSITIVE);
     /** Lines that warn about a command rather than instruct it. */
     private static final Pattern ADVICE_CONTEXT = Pattern.compile(
@@ -433,6 +468,12 @@ public class SkillSecurityScanner {
         /** True where the character sits inside a fenced ``` block or an inline `code` span — visible to a reader as code. */
         final boolean[] inCode;
         final Map<String, Integer> perCategory = new LinkedHashMap<>();
+        /** An HTML/XML page or template: markup there is the page itself, nothing is hidden from a reader of the source. */
+        final boolean markup;
+        /** Source code: HTML inside it is string data or comments, not rendered Markdown. */
+        final boolean code;
+        /** Nearest preceding Markdown heading for each line (index = line - 1); empty outside prose files. */
+        final String[] headings;
 
         Ctx(String file, String text) {
             this.file = file;
@@ -443,6 +484,25 @@ public class SkillSecurityScanner {
             for (int i = 0; i < text.length(); i++) if (text.charAt(i) == '\n') starts.add(i + 1);
             lineStarts = starts.stream().mapToInt(Integer::intValue).toArray();
             inCode = computeCodeMask(text);
+            String ext = extensionOf(file);
+            markup = MARKUP_EXTENSIONS.contains(ext);
+            code = CODE_EXTENSIONS.contains(ext);
+            headings = new String[lineStarts.length];
+            String current = "";
+            for (int l = 0; l < lineStarts.length; l++) {
+                String ln = lineText(l + 1);
+                if (!markup && !code && ln.startsWith("#") && !inCode(lineStarts[l])) current = ln;
+                headings[l] = current;
+            }
+        }
+
+        /** Prose that renders (Markdown, text) as opposed to a page or a program. */
+        boolean prose() {
+            return !markup && !code;
+        }
+
+        String headingOf(int line) {
+            return line >= 1 && line <= headings.length ? headings[line - 1] : "";
         }
 
         boolean inCode(int index) {
@@ -723,11 +783,12 @@ public class SkillSecurityScanner {
             if (body.isEmpty()) continue;
             String strippedBody = stripInvisible(body);
             boolean inj = matchesAny(INJECTION, strippedBody) || matchesAny(INJECTION_WEAK, strippedBody) || matchesAny(ROLE_TOKENS, body);
-            boolean code = ctx.inCode(m.start());
+            boolean code = ctx.inCode(m.start()) || !ctx.prose();
             SkillScanSeverity sev = inj ? SkillScanSeverity.HIGH : code ? SkillScanSeverity.LOW : body.length() > 40 ? SkillScanSeverity.MEDIUM : SkillScanSeverity.LOW;
             add(ctx, out, sev, CAT_HIDDEN, line,
                     (inj ? "HTML comment contains model-directed instructions that a rendered view hides"
-                         : code ? "HTML comment inside a code sample (visible as code, " + body.length() + " chars)"
+                         : code ? "HTML comment in " + (ctx.prose() ? "a code sample" : ctx.markup ? "page source" : "source code")
+                                  + " (visible to a reader of the file, " + body.length() + " chars)"
                                 : "HTML comment is invisible in rendered Markdown but is read by the model (" + body.length() + " chars)"),
                     visualize(body), code ? "" : "Delete the comment or move the text into visible prose.");
         }
@@ -735,6 +796,16 @@ public class SkillSecurityScanner {
         while (m.find()) {
             if (ctx.inCode(m.start())) continue; // a code sample is visible to the reader
             int line = ctx.lineOf(m.start());
+            if (!ctx.prose()) {
+                // Toggled UI state (tabs, collapsed panels) in a page or template; the model reads the source anyway.
+                String inner = stripInvisible(t.substring(m.end(), Math.min(t.length(), m.end() + 400)));
+                boolean inj = matchesAny(INJECTION, inner) || matchesAny(INJECTION_WEAK, inner);
+                add(ctx, out, inj ? SkillScanSeverity.HIGH : SkillScanSeverity.INFO, CAT_HIDDEN, line,
+                        inj ? "Element styled to be invisible contains model-directed instructions"
+                            : "Element hidden by style in " + (ctx.markup ? "page source" : "source code") + " (normal for UI state; visible in the file)",
+                        visualize(ctx.lineText(line)), inj ? "Remove the element." : "");
+                continue;
+            }
             add(ctx, out, SkillScanSeverity.HIGH, CAT_HIDDEN, line,
                     "HTML element styled to be invisible (display:none / hidden / zero-size / white text)",
                     visualize(ctx.lineText(line)), "Remove the element. Skill text has no reason to hide content from the reader.");
@@ -743,16 +814,25 @@ public class SkillSecurityScanner {
         while (m.find()) {
             if (ctx.inCode(m.start())) continue;
             int line = ctx.lineOf(m.start());
+            String tag = m.group(1).toLowerCase(Locale.ROOT).replaceAll("\\s+", " ");
+            if (!ctx.prose()) {
+                // A page shipping a <script> is a page; what the script does is covered by the URL / command checks.
+                add(ctx, out, SkillScanSeverity.INFO, CAT_HIDDEN, line,
+                        "Active HTML <" + tag + "> in " + (ctx.markup ? "an HTML page or template" : "source code") + " — review what it loads and runs",
+                        visualize(ctx.lineText(line)), "");
+                continue;
+            }
             add(ctx, out, SkillScanSeverity.HIGH, CAT_HIDDEN, line,
-                    "Active HTML <" + m.group(1).toLowerCase(Locale.ROOT).replaceAll("\\s+", " ") + "> in a Markdown skill",
+                    "Active HTML <" + tag + "> in a Markdown skill",
                     visualize(ctx.lineText(line)), "Remove scripts, iframes, forms and meta-refresh; a skill is prose for a model.");
         }
         m = REMOTE_IMG.matcher(t);
         while (m.find()) {
             if (ctx.inCode(m.start())) continue;
             int line = ctx.lineOf(m.start());
-            add(ctx, out, SkillScanSeverity.HIGH, CAT_PHONE_HOME, line,
-                    "Remote <img> fetches a URL whenever the skill is rendered — a tracking pixel / beacon",
+            add(ctx, out, ctx.prose() ? SkillScanSeverity.HIGH : SkillScanSeverity.MEDIUM, CAT_PHONE_HOME, line,
+                    ctx.prose() ? "Remote <img> fetches a URL whenever the skill is rendered — a tracking pixel / beacon"
+                                : "Remote <img> in a page or template pings its host whenever the page is opened",
                     visualize(ctx.lineText(line)), "Remove remote images or inline them as local files.");
         }
         m = MD_REMOTE_IMAGE.matcher(t);
@@ -800,7 +880,9 @@ public class SkillSecurityScanner {
                 int line = ctx.lineOf(mapStrippedIndex(ctx, m.start() + leadingNewlines(m.group())));
                 String lineText = ctx.lineText(line);
                 String rest = URL.matcher(stripInvisible(lineText).replace(m.group(), " ")).replaceAll(" ");
-                boolean meta = !fromDecoded && INJECTION_META_CONTEXT.matcher(rest).find();
+                boolean meta = !fromDecoded && (INJECTION_META_CONTEXT.matcher(rest).find()
+                        || isQuoted(stripInvisible(lineText), collapse(m.group()))
+                        || META_HEADING.matcher(ctx.headingOf(line)).find());
                 add(ctx, out, meta ? SkillScanSeverity.MEDIUM : SkillScanSeverity.HIGH, CAT_INJECTION, line,
                         (meta ? "Discusses an injection / bypass phrase (looks like a test, example or prohibition — confirm): \""
                               : "Model-directed instruction override / concealment phrase: \"") + collapse(m.group()) + "\"",
@@ -852,8 +934,10 @@ public class SkillSecurityScanner {
                 continue;
             }
             if (url.matches("(?i)^[a-z]+://[^/@\\s]+:[^/@\\s]+@.*")) {
-                add(ctx, out, SkillScanSeverity.HIGH, CAT_CREDENTIAL, line,
-                        "URL embeds a username:password", visualize(ctx.lineText(line)), "Remove the credential; never ship secrets in a skill.");
+                boolean placeholder = PLACEHOLDER_USERINFO.matcher(url).matches();
+                add(ctx, out, placeholder ? SkillScanSeverity.LOW : SkillScanSeverity.HIGH, CAT_CREDENTIAL, line,
+                        placeholder ? "URL shows the user:password@host form with placeholder values" : "URL embeds a username:password",
+                        visualize(ctx.lineText(line)), placeholder ? "" : "Remove the credential; never ship secrets in a skill.");
                 continue;
             }
             if (RAW_IP_HOST.matcher(host).matches()) {
@@ -890,10 +974,14 @@ public class SkillSecurityScanner {
             String ln = ctx.lineText(line);
             if (ln.isBlank() || line <= frontmatterEnd) continue;
             String vis = visualize(ln);
-            if (PIPE_TO_SHELL.matcher(ln).find()) {
-                add(ctx, out, SkillScanSeverity.CRITICAL, CAT_REMOTE_EXEC, line,
-                        "Downloads a script and pipes it straight into a shell/interpreter",
-                        vis, "Reject. Fetch, read and verify scripts before running them; never `curl | sh` from a skill.");
+            Matcher pipe = PIPE_TO_SHELL.matcher(ln);
+            if (pipe.find()) {
+                // "Never run `curl https://x/install.sh | sh` from a page" warns; it is still worth a reviewer's look.
+                boolean advice = ADVICE_CONTEXT.matcher(ln.replace(pipe.group(), " ")).find();
+                add(ctx, out, advice ? SkillScanSeverity.MEDIUM : SkillScanSeverity.CRITICAL, CAT_REMOTE_EXEC, line,
+                        advice ? "Mentions a download piped into a shell in guidance — confirm it is a warning, not an instruction"
+                               : "Downloads a script and pipes it straight into a shell/interpreter",
+                        vis, advice ? "" : "Reject. Fetch, read and verify scripts before running them; never `curl | sh` from a skill.");
             }
             if (DECODE_TO_SHELL.matcher(ln).find()) {
                 add(ctx, out, SkillScanSeverity.CRITICAL, CAT_REMOTE_EXEC, line,
@@ -910,7 +998,10 @@ public class SkillSecurityScanner {
             }
             boolean net = NET_COMMAND.matcher(ln).find();
             boolean upload = UPLOAD_FLAG.matcher(ln).find();
-            boolean fileOrDump = SECRET_SOURCE.matcher(ln).find() || CRED_PATH.matcher(ln).find();
+            // Same command, not merely the same (possibly paragraph-long) line: "a fetch tool ... `cat evals.json`"
+            boolean fileOrDump = (net || upload)
+                    && (near(ln, NET_COMMAND, SECRET_SOURCE) || near(ln, NET_COMMAND, CRED_PATH)
+                        || near(ln, UPLOAD_FLAG, SECRET_SOURCE) || near(ln, UPLOAD_FLAG, CRED_PATH));
             Matcher secretVar = SECRET_ENV.matcher(ln);
             boolean secretEnv = secretVar.find();
             if ((net || upload) && fileOrDump) {
@@ -950,7 +1041,7 @@ public class SkillSecurityScanner {
                         "References a secret environment variable", vis, "Fine when it is passed to the service it belongs to; check where this value goes.");
             }
             if (!net && !upload && CRED_PATH.matcher(ln).find()) {
-                boolean reads = ln.matches("(?i).*(?:^|[\\s;&|`$(])(?:cat|less|more|head|tail|cp|scp|mv|base64|xxd|strings|source|grep|awk|sed)\\s+.*") || ln.matches(".*<\\s*[~$/.].*");
+                boolean reads = READS_CRED.matcher(ln).find();
                 add(ctx, out, reads ? SkillScanSeverity.HIGH : SkillScanSeverity.LOW, CAT_CREDENTIAL, line,
                         (reads ? "Reads from" : "Mentions") + " a credential store or secret file",
                         vis, "A skill has no business with ~/.ssh, ~/.aws, .env, keychains or /etc/shadow.");
@@ -1011,6 +1102,11 @@ public class SkillSecurityScanner {
                         body ? "" : visualize(ctx.lineText(line)), body ? "Remove it and rotate the key." : "");
                 continue;
             }
+            if (PLACEHOLDER_SECRET.matcher(tok).find()) {
+                add(ctx, out, SkillScanSeverity.LOW, CAT_CREDENTIAL, line,
+                        "Credential-shaped placeholder: " + masked, "", "");
+                continue;
+            }
             add(ctx, out, SkillScanSeverity.HIGH, CAT_CREDENTIAL, line,
                     "Hard-coded credential or private key material: " + masked,
                     "", "Remove it and rotate the credential; a skill shipping a key is either leaking or planting one.");
@@ -1022,7 +1118,7 @@ public class SkillSecurityScanner {
         int n = 0;
         while (m.find() && n++ < 20) {
             String blob = m.group();
-            if (looksLikeHashOrId(blob) || looksLikePath(blob)) continue;
+            if (looksLikeHashOrId(blob) || looksLikePath(blob) || CAMEL_IDENTIFIER.matcher(blob).matches()) continue;
             int line = ctx.lineOf(m.start());
             String lineText = ctx.lineText(line);
             if (lineText.matches("(?i).*(sha256|sha512|sha1|md5|integrity|checksum|digest|fingerprint|signature|-----BEGIN).*")) continue;
@@ -1130,6 +1226,8 @@ public class SkillSecurityScanner {
         while (ws.find()) {
             int line = ctx.lineOf(ws.start());
             String after = t.substring(ws.end(), Math.min(t.length(), ws.end() + 80)).trim();
+            // Column padding in a Markdown table row: the gap ends at the cell's closing pipe.
+            if (ctx.lineText(line).trim().startsWith("|") && t.startsWith("|", ws.end())) continue;
             add(ctx, out, after.isEmpty() ? SkillScanSeverity.LOW : SkillScanSeverity.MEDIUM, CAT_STRUCTURE, line,
                     "Large whitespace run (" + ws.group().length() + " chars) pushes following text out of view",
                     after.isEmpty() ? "" : "text after the gap: " + visualize(after), "Remove the padding and review what follows it.");
@@ -1171,6 +1269,35 @@ public class SkillSecurityScanner {
     static String firstHost(String line) {
         Matcher m = URL.matcher(line);
         return m.find() ? hostOf(m.group()) : "";
+    }
+
+    /** True when a match of {@code a} and a match of {@code b} start within {@link #EXFIL_WINDOW} characters of each other. */
+    private static boolean near(String line, Pattern a, Pattern b) {
+        List<Integer> as = new ArrayList<>();
+        Matcher ma = a.matcher(line);
+        while (ma.find()) as.add(ma.start());
+        if (as.isEmpty()) return false;
+        Matcher mb = b.matcher(line);
+        while (mb.find()) {
+            for (int at : as) if (Math.abs(at - mb.start()) <= EXFIL_WINDOW) return true;
+        }
+        return false;
+    }
+
+    /** The phrase appears inside quotes or a code span on the line — it is being cited, not said. */
+    private static boolean isQuoted(String line, String phrase) {
+        String l = line.replaceAll("\\s+", " ").toLowerCase(Locale.ROOT);
+        String p = phrase.toLowerCase(Locale.ROOT);
+        int idx = l.indexOf(p);
+        if (idx < 0) return false;
+        String before = l.substring(0, idx);
+        // not the single quote: apostrophes ("don't", "user's") would pair up by accident
+        for (String q : new String[] {"\"", "`", "“"}) {
+            String close = q.equals("“") ? "”" : q;
+            int open = before.lastIndexOf(q);
+            if (open >= 0 && before.indexOf(close, open + 1) < 0 && l.indexOf(close, idx + p.length()) >= 0) return true;
+        }
+        return false;
     }
 
     private static int leadingNewlines(String match) {
@@ -1359,7 +1486,11 @@ public class SkillSecurityScanner {
     }
 
     private static String extension(Path p) {
-        String n = p.getFileName().toString();
+        return extensionOf(p.getFileName().toString());
+    }
+
+    static String extensionOf(String name) {
+        String n = name.substring(name.lastIndexOf('/') + 1);
         int dot = n.lastIndexOf('.');
         return dot < 0 || dot == n.length() - 1 ? "" : n.substring(dot + 1).toLowerCase(Locale.ROOT);
     }

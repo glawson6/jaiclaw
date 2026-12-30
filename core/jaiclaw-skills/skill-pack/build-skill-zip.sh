@@ -35,6 +35,8 @@ done
 # Rewrite the relative //SOURCES lines to the bundled copies.
 sed -E 's#^//SOURCES .*/src/main/java/io/jaiclaw/skills/security/#//SOURCES security/#' \
     "$SKILL_DIR/scripts/SkillScan.java" > "$STAGE/scripts/SkillScan.java"
+cp "$SKILL_DIR/scripts/skill-scan" "$STAGE/scripts/"
+chmod +x "$STAGE/scripts/skill-scan"
 
 (cd "$OUT_DIR" && zip -qr "$(basename "$ZIP")" "$(basename "$STAGE")")
 echo "built $ZIP"

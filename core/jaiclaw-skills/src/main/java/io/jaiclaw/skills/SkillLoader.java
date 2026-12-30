@@ -66,40 +66,66 @@ public class SkillLoader {
 
     /**
      * Load bundled skills from classpath resources under /skills/.
+     *
+     * <p>Every classpath entry with a {@code /skills/} directory contributes, so a
+     * module jar (e.g. jaiclaw-reminders) can bundle skills next to jaiclaw-skills.
+     * When two entries bundle a skill with the same name, the first on the
+     * classpath wins.
      */
     public List<SkillDefinition> loadBundled() {
         var skills = new ArrayList<SkillDefinition>();
         try {
-            var resource = getClass().getResource(SKILLS_RESOURCE_PATH);
-            if (resource == null) {
+            ClassLoader classLoader = getClass().getClassLoader();
+            var resources = classLoader.getResources(SKILLS_RESOURCE_PATH.substring(1));
+            if (!resources.hasMoreElements()) {
                 log.debug("No bundled skills directory found on classpath");
                 return skills;
             }
-
-            var uri = resource.toURI();
-            Path skillsPath;
-            if (uri.getScheme().equals("jar")) {
-                // Running from JAR — get existing filesystem (opened by Spring Boot's
-                // launcher) or create a new one if not yet opened.
-                FileSystem fs;
+            while (resources.hasMoreElements()) {
+                var resource = resources.nextElement();
                 try {
-                    fs = FileSystems.getFileSystem(uri);
-                } catch (FileSystemNotFoundException e) {
-                    fs = FileSystems.newFileSystem(uri, java.util.Map.of());
+                    loadBundledFrom(resource.toURI(), skills);
+                } catch (Exception e) {
+                    log.warn("Failed to load bundled skills from {}", resource, e);
                 }
-                skillsPath = fs.getPath(SKILLS_RESOURCE_PATH);
-            } else {
-                skillsPath = Paths.get(uri);
-            }
-
-            try (Stream<Path> paths = Files.walk(skillsPath, 2)) {
-                paths.filter(p -> p.getFileName().toString().endsWith(SKILL_FILE_SUFFIX))
-                        .forEach(p -> loadSkillFile(p, skills));
             }
         } catch (Exception e) {
             log.warn("Failed to load bundled skills", e);
         }
-        return filterEligible(skills);
+        return filterEligible(dedupeByName(skills));
+    }
+
+    private void loadBundledFrom(java.net.URI uri, List<SkillDefinition> target) throws IOException {
+        Path skillsPath;
+        if (uri.getScheme().equals("jar")) {
+            // Running from JAR — get existing filesystem (opened by Spring Boot's
+            // launcher) or create a new one if not yet opened.
+            try {
+                FileSystems.getFileSystem(uri);
+            } catch (FileSystemNotFoundException e) {
+                FileSystems.newFileSystem(uri, java.util.Map.of());
+            }
+            skillsPath = Paths.get(uri);
+        } else {
+            skillsPath = Paths.get(uri);
+        }
+
+        try (Stream<Path> paths = Files.walk(skillsPath, 2)) {
+            paths.filter(p -> p.getFileName() != null
+                            && p.getFileName().toString().endsWith(SKILL_FILE_SUFFIX))
+                    .forEach(p -> loadSkillFile(p, target));
+        }
+    }
+
+    private static List<SkillDefinition> dedupeByName(List<SkillDefinition> skills) {
+        var byName = new LinkedHashMap<String, SkillDefinition>();
+        for (SkillDefinition skill : skills) {
+            if (byName.putIfAbsent(skill.name(), skill) != null) {
+                log.debug("Skipping duplicate bundled skill '{}' (an earlier classpath entry provides it)",
+                        skill.name());
+            }
+        }
+        return new ArrayList<>(byName.values());
     }
 
     /**
