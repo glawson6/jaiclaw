@@ -17,7 +17,7 @@
   <a href="https://spring.io/projects/spring-boot"><img src="https://img.shields.io/badge/Spring%20Boot-4.1.3-6DB33F?logo=springboot&logoColor=white" alt="Spring Boot 4.1.3"></a>
   <a href="https://docs.spring.io/spring-ai/reference/"><img src="https://img.shields.io/badge/Spring%20AI-2.0.1-6DB33F?logo=spring&logoColor=white" alt="Spring AI 2.0.1"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/License-Apache%202.0-blue" alt="License"></a>
-  <a href="https://central.sonatype.com/artifact/io.jaiclaw/jaiclaw-bom"><img src="https://img.shields.io/badge/Maven%20Central-1.4.0-blue" alt="Maven Central 1.4.0"></a>
+  <a href="https://tooling.taptech.net/repository/maven-releases/io/jaiclaw/jaiclaw-bom/"><img src="https://img.shields.io/badge/TapTech%20Nexus-2.0.0-blue" alt="TapTech Nexus 2.0.0"></a> <a href="https://central.sonatype.com/artifact/io.jaiclaw/jaiclaw-bom"><img src="https://img.shields.io/badge/Maven%20Central-1.4.0-lightgrey" alt="Maven Central 1.4.0"></a>
 </p>
 
 <p align="center">
@@ -34,19 +34,15 @@
 
 JaiClaw *(pronounced "Jay-Claw")* is a Java framework for building production AI agents. The same codebase scales from a developer running `curl | bash` on a laptop to a horizontally-scaled multi-tenant SaaS platform serving thousands of users across dozens of organizations.
 
-Built on Java 21, Spring Boot 4.1.3, Spring AI 2.0.1, Embabel Agent 1.5.4, Spring Shell 4.0.3, and Apache Camel 4.23.0 LTS — JaiClaw treats the AI agent runtime the way Spring Boot treats the web tier: a Java library with explicit SPIs, a published BOM, conditional auto-configuration, and an API stability program. Bring it in via the JaiClaw BOM, compose the starters you need, implement the SPIs your business requires, ship.
+Built on Java 21, Spring Boot 4.1.4, Spring AI 2.0.4, Embabel Agent 1.5.6, Spring Shell 4.0.4, and Apache Camel 4.23.0 LTS — JaiClaw treats the AI agent runtime the way Spring Boot treats the web tier: a Java library with explicit SPIs, a published BOM, conditional auto-configuration, and an API stability program. Bring it in via the JaiClaw BOM, compose the starters you need, implement the SPIs your business requires, ship.
 
-**1.4.0 released to Maven Central** on 2026-11-30 — the *skill-security* release. Every skill is security-scanned for hidden text, injected instructions and exfiltration before it reaches the model (`skill_scan` tool + Claude Code skill-pack), and the stack moves to Spring Boot 4.1.3 (Spring Security 7.1.3, five CVEs), Embabel 1.5.4 and a set of CVE pins ([notes](releases/release-1.4.0.md)). On `main` (1.5.0, unreleased) `jaiclaw.security.default-tool-profile` defaults to `MINIMAL`, `shell_exec` runs without a shell, `kubectl_exec` is read-only by default, and the starter ships `jaiclaw-security` — see [SECURITY.md](SECURITY.md).
+**2.0.0 released to TapTech Nexus** on 2026-12-30 — the *secure-by-default* release. The caller's tool profile is now enforced and defaults to `MINIMAL`, `shell_exec` runs without a shell, `kubectl_exec` is read-only, the starter ships `jaiclaw-security`, webhook signatures are verified, and the MCP client only bridges allow-listed tools. It also adds reminders (`jaiclaw-reminders`, `jaiclaw-calendar-api`) and a macOS notification channel ([notes](releases/release-2.0.0.md), [SECURITY.md](SECURITY.md)). **Maven Central is pending**: Central blocked the upload because the namespace is over its monthly file limit, and 2.0.0 will be published there from the same tag once Sonatype raises it. Until then, add the Nexus repository below.
 
-> **Adopters coming from 1.3.x:** the only behaviour change is that a skill with a HIGH-severity scan finding is refused at load time (`jaiclaw.skills.security.mode=warn` to relax). See [breaking changes](releases/release-1.4.0.md#breaking-changes).
+> **Adopters coming from 1.x must read the [migration guide](docs/MIGRATION-2.0.md).** 2.0.0 changes defaults (tool profile, shell, kubectl, security, webhooks) and removes several public constructors. Each change has an opt-out.
 
-**1.3.1 released to Maven Central** on 2026-10-26 — a dependency refresh with no breaking changes: Spring Boot 4.1.2, Camel 4.23.0 LTS, Spock 2.5, fabric8 8, Drools 10, Testcontainers 2 ([notes](releases/release-1.3.1.md)).
+**1.4.0** (2026-11-30, Maven Central) — the *skill-security* release: every skill is security-scanned before it reaches the model ([notes](releases/release-1.4.0.md)). **1.3.1** (2026-10-26) — dependency refresh ([notes](releases/release-1.3.1.md)). **1.3.0** (2026-10-07) — the *fail-closed* release ([notes](releases/release-1.3.0.md)).
 
-**1.3.0 released to Maven Central** on 2026-10-07 — the *fail-closed* release. Security controls that existed but could not be reached, or silently did nothing, now refuse where they used to proceed: the tool-approval gate denies when no handler can be asked, Slack and Telegram reject webhooks when their secret is blank, Discord verifies Ed25519 interaction signatures (with a replay window), the audit hash chain is actually verified on a schedule, and encryption at rest is wired end to end. It adds **human-in-the-loop approval over chat** (code-bound replies, approver identity), a **`soc2` compliance profile**, usable `MINIMAL` / `WEBHOOK_SAFE` tool profiles, and cached 1Password lookups.
-
-> **Adopters coming from 1.2.0 should read the [breaking changes](releases/release-1.3.0.md#breaking-changes).** Approval-required tools with no `ToolApprovalHandler` are now **denied** instead of executed; `verify-signature` / `verify-webhook` without their secret now return 401; the estop actuator endpoint is off by default. Each only affects configurations where the control was never working.
-
-See [Distribution](#distribution) for the adopter recipe and [releases/release-1.3.0.md](releases/release-1.3.0.md) for the full catalogue. TapTech Nexus remains an alternative mirror.
+See [Distribution](#distribution) for the adopter recipe.
 
 It started as a ground-up Java port of [OpenClaw](https://github.com/openclaw/openclaw) (TypeScript/Node.js) and has since grown well beyond the original — adding enterprise multi-tenancy, GOAP-based agent planning, MCP server hosting, declarative pipelines, scaffolding tooling, and security hardening that don't exist in the Node.js version.
 
@@ -58,25 +54,9 @@ It started as a ground-up Java port of [OpenClaw](https://github.com/openclaw/op
 
 For Java teams building their own AI agent product on top of a proven foundation. Pull JaiClaw via the BOM, compose the [Spring Boot starters](jaiclaw-starters/) you need, implement the SPIs for your business domain. The framework gets out of your way.
 
-#### <a name="distribution"></a>Distribution — 1.4.0 on Maven Central
+#### <a name="distribution"></a>Distribution — 2.0.0 on TapTech Nexus
 
-1.4.0 is published to **Maven Central**. No `<repositories>` block, no credentials, no snapshot repos — the BOM import is all adopters need:
-
-```xml
-<dependencyManagement>
-    <dependencies>
-        <dependency>
-            <groupId>io.jaiclaw</groupId>
-            <artifactId>jaiclaw-bom</artifactId>
-            <version>1.4.0</version>
-            <type>pom</type>
-            <scope>import</scope>
-        </dependency>
-    </dependencies>
-</dependencyManagement>
-```
-
-**Alternative mirror — TapTech Nexus.** The same 1.4.0 artifacts are also mirrored at `https://tooling.taptech.net/repository/maven-releases/`. Adopters already wired for Nexus can keep pointing there; no functional difference.
+2.0.0 is published to **TapTech Nexus** (public, no credentials). Add the repository, and the plugin repository if you use `jaiclaw-maven-plugin`, then import the BOM:
 
 ```xml
 <repositories>
@@ -87,9 +67,31 @@ For Java teams building their own AI agent product on top of a proven foundation
         <snapshots><enabled>false</enabled></snapshots>
     </repository>
 </repositories>
+<pluginRepositories>
+    <pluginRepository>
+        <id>taptech-releases</id>
+        <url>https://tooling.taptech.net/repository/maven-releases/</url>
+        <releases><enabled>true</enabled></releases>
+        <snapshots><enabled>false</enabled></snapshots>
+    </pluginRepository>
+</pluginRepositories>
+
+<dependencyManagement>
+    <dependencies>
+        <dependency>
+            <groupId>io.jaiclaw</groupId>
+            <artifactId>jaiclaw-bom</artifactId>
+            <version>2.0.0</version>
+            <type>pom</type>
+            <scope>import</scope>
+        </dependency>
+    </dependencies>
+</dependencyManagement>
 ```
 
-Prior release 1.0.0 was Nexus-only (Embabel wasn't yet on Central); 1.1.0 changed that. See [releases/release-1.4.0.md](releases/release-1.4.0.md), [releases/release-1.3.1.md](releases/release-1.3.1.md) and [releases/release-1.3.0.md](releases/release-1.3.0.md) for the changelogs and [docs/spring-boot-4-upgrade/02-embabel-gate.md](docs/spring-boot-4-upgrade/02-embabel-gate.md) for the version-line history.
+**Maven Central.** 2.0.0 is not on Central yet (see above); once it is, the `<repositories>` block becomes optional. The latest release on Central is **1.4.0**, which needs no repository block. The examples and runnable apps (`jaiclaw-gateway-app`, `jaiclaw-shell`, `jaiclaw-cron-manager-app`) are not published as Maven artifacts from 2.0.0; the CLI ships as the `tooling.taptech.net:5000/jaiclaw-cli` container image, and the gateway and shell are built from source.
+
+**Snapshots** of the next version are at `https://tooling.taptech.net/repository/maven-snapshots/`. See [releases/release-2.0.0.md](releases/release-2.0.0.md) for the changelog and [docs/user/VERSIONS.md](docs/user/VERSIONS.md) for every release.
 
 Don't want to wire up the project structure by hand? Skip it. The [scaffolding tool](#scaffolding-a-new-jaiclaw-project) generates a complete, runnable Maven project from a ~10-line YAML manifest.
 
@@ -173,7 +175,7 @@ jaiclaw-channel-api       ChannelAdapter SPI, attachments, channel registry
 jaiclaw-config            @ConfigurationProperties records
 jaiclaw-tools             Tool registry + built-in tools + Spring AI bridge + Embabel bridge
 jaiclaw-agent             Agent runtime, session management, prompt building
-jaiclaw-skills            Skill loader + versioning + tenant-aware registry + security scanner (1.4.0)
+jaiclaw-skills            Skill loader + versioning + tenant-aware registry + security scanner
 jaiclaw-plugin-sdk        Plugin SPI, lifecycle hooks, discovery
 jaiclaw-memory            Memory search (in-memory + vector store)
 jaiclaw-security          JWT auth, tenant resolution, SecurityContext
@@ -513,7 +515,7 @@ JAICLAW_API_KEY=my-custom-key ./start.sh local
 
 For production deployments, enable the `security-hardened` Spring profile to turn on HMAC webhook verification, SSRF guards, workspace path boundaries, timing-safe API key comparison, and ECDH agent-to-agent key exchange. See [docs/user/PRODUCTION-DEPLOYMENT.md § 9 Security hardening](docs/user/PRODUCTION-DEPLOYMENT.md). The profile sets the verify flags but cannot set your secrets — as of 1.3.0 a verify flag without its secret **rejects** every webhook rather than silently accepting them.
 
-**Skill security scanning (1.4.0).** A skill is prose that lands in the model's context, so a hostile `SKILL.md` is a prompt-injection vector whose payload is built to be invisible to a reader — Unicode TAG and zero-width characters, hidden HTML, base64 "config", pipe-to-shell installs. Every skill (bundled, workspace, learned) now passes through `SkillSecurityScanner` before it is parsed; HIGH/CRITICAL findings refuse the skill and log the exact line and fix (`jaiclaw.skills.security.mode=block|warn|off`). The same scanner is the `skill_scan` agent tool and a Claude Code skill-pack under `core/jaiclaw-skills/skill-pack/`. See [docs/user/SKILLS.md](docs/user/SKILLS.md#vetting-third-party-skills).
+**Skill security scanning (since 1.4).** A skill is prose that lands in the model's context, so a hostile `SKILL.md` is a prompt-injection vector whose payload is built to be invisible to a reader — Unicode TAG and zero-width characters, hidden HTML, base64 "config", pipe-to-shell installs. Every skill (bundled, workspace, learned) now passes through `SkillSecurityScanner` before it is parsed; HIGH/CRITICAL findings refuse the skill and log the exact line and fix (`jaiclaw.skills.security.mode=block|warn|off`). The same scanner is the `skill_scan` agent tool and a Claude Code skill-pack under `core/jaiclaw-skills/skill-pack/`. See [docs/user/SKILLS.md](docs/user/SKILLS.md#vetting-third-party-skills).
 
 **Human-in-the-loop approval (1.3.0).** Tools can be floored to `PROMPT_ALWAYS` or `DENY` per agent, and the shipped chat handler asks a configured approver and waits for a reply such as `yes K7Q4` — every request carries a code so an answer can never be applied to a different call than the one the approver read. An approval that cannot be obtained is a denial. See [docs/user/BUDGETS-AND-GUARDS.md](docs/user/BUDGETS-AND-GUARDS.md) and [SECURITY.md](SECURITY.md) for the defaults worth knowing.
 

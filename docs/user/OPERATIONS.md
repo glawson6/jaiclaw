@@ -1309,7 +1309,7 @@ See [Token Usage Logging](#token-usage-logging) for how to enable detailed reque
 ---
 
 
-### Skill security scanning (1.4.0)
+### Skill security scanning (since 1.4)
 
 Every `SKILL.md` — bundled, workspace, learned — is scanned by
 `SkillSecurityScanner` before it is parsed, because skill text goes straight

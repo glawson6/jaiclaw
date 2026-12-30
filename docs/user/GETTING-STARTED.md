@@ -26,7 +26,7 @@ positioning doc lives in the private hub.)
 | If you... | Use | Time to first response |
 |---|---|---|
 | Just want to see it work | `./quickstart.sh` (Docker) | 10–20 min first build, ~2 min after |
-| Want to embed it in a Spring Boot app | Maven Central import | 30 min |
+| Want to embed it in a Spring Boot app | BOM import from TapTech Nexus | 30 min |
 | Want to script against it from another Java tool | `./start.sh cli` (Docker CLI, no Java needed locally) | 5 min |
 | Want to run on bare metal (no Docker) | `./start.sh local` | 5 min once `JAVA_HOME=21` is set |
 
@@ -99,15 +99,26 @@ you've set one).
 
 ### Path 2 — Embed in your own Spring Boot app
 
-`1.3.1` is on **Maven Central** — no `<repositories>` block, no snapshot repos, no credentials. Just import the BOM:
+`2.0.0` is on **TapTech Nexus** (public, no credentials). Maven Central has 1.4.0;
+2.0.0 follows there once Sonatype raises the namespace's file limit. Add the
+repository, then import the BOM:
 
 ```xml
+<repositories>
+  <repository>
+    <id>taptech-releases</id>
+    <url>https://tooling.taptech.net/repository/maven-releases/</url>
+    <releases><enabled>true</enabled></releases>
+    <snapshots><enabled>false</enabled></snapshots>
+  </repository>
+</repositories>
+
 <dependencyManagement>
   <dependencies>
     <dependency>
       <groupId>io.jaiclaw</groupId>
       <artifactId>jaiclaw-bom</artifactId>
-      <version>1.3.1</version>
+      <version>2.0.0</version>
       <type>pom</type>
       <scope>import</scope>
     </dependency>
@@ -126,7 +137,15 @@ you've set one).
 </dependencies>
 ```
 
-**Alternative mirror — TapTech Nexus.** The same 1.3.1 artifacts are mirrored at `https://tooling.taptech.net/repository/maven-releases/`; adopters already wired for Nexus can keep pointing there by adding a `<repository>` for `taptech-releases`. See [`releases/release-1.3.1.md`](../../releases/release-1.3.1.md) for the full release notes.
+If you use `jaiclaw-maven-plugin`, add the same URL as a `<pluginRepository>`.
+
+**2.0.0 is secure by default.** The starter brings `jaiclaw-security` (API-key
+auth), and agents only get `MINIMAL` tools unless you grant more. For a local
+experiment, set `jaiclaw.security.mode: none` and
+`jaiclaw.security.default-tool-profile: FULL`, and never do either in
+production. [`docs/MIGRATION-2.0.md`](../MIGRATION-2.0.md) lists every default
+and its opt-out; [`releases/release-2.0.0.md`](../../releases/release-2.0.0.md)
+has the release notes.
 
 Then write a minimal application. The
 [hello-world example](../../jaiclaw-examples/hello-world/) shows the

@@ -2,6 +2,31 @@
 
 This document tracks notable changes between JaiClaw releases.
 
+## 2.0.0 (2026-12-30)
+
+**Where:** TapTech Nexus, `https://tooling.taptech.net/repository/maven-releases/`, plus the
+`jaiclaw-cli` image `tooling.taptech.net:5000/jaiclaw-cli:2.0.0`. **Maven Central: pending.**
+Central blocked the upload because the `io.jaiclaw` namespace is over its monthly
+file-count limit; the same tag is published there once Sonatype raises it. Until then add
+the Nexus `<repository>` (and `<pluginRepository>` for `jaiclaw-maven-plugin`), as shown in the
+root README.
+
+A major version: secure-by-default behaviour changes and removed public constructors.
+Every change and its opt-out: [`docs/MIGRATION-2.0.md`](../MIGRATION-2.0.md). Release notes:
+[`releases/release-2.0.0.md`](../../releases/release-2.0.0.md).
+
+- The default tool profile is `MINIMAL`, and the request profile is enforced. Neither held
+  before 2.0.0.
+- `shell_exec` without a shell, kubectl read-only, `jaiclaw-security` in the starter,
+  webhook verification on, cron-manager jobs capped at `MESSAGING`.
+- `jaiclaw.security.jwt.*` and `role-mapping.*` bind on Spring Boot 4. Before 2.0.0 they
+  were silently ignored.
+- New modules: `jaiclaw-mcp-client`, `jaiclaw-calendar-api`, `jaiclaw-reminders` (+ starter),
+  `jaiclaw-channel-macos`.
+- Not published from 2.0.0: the examples and the runnable apps (`jaiclaw-gateway-app`,
+  `jaiclaw-shell`, `jaiclaw-cron-manager-app`).
+- Spring Boot 4.1.4, Spring AI 2.0.4, Embabel 1.5.6, Spring Cloud 2025.1.6, Spring Shell 4.0.4.
+
 ## 1.4.0 (2026-11-30)
 
 ### Default tool profile — flip deferred to 2.0.0

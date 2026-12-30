@@ -61,7 +61,7 @@ description: My awesome bot              # REQUIRED. Used in pom.xml and README
 group-id: com.example                    # Default: com.example
 java-package: com.example.mybot         # Default: derived from group-id + sanitized name
 version: 0.1.0-SNAPSHOT                  # Default: 0.1.0-SNAPSHOT
-jaiclaw-version: 1.3.1                   # Default: the plugin's own version (mojo) / 1.3.1 (MCP tool)
+jaiclaw-version: 2.0.0                   # Default: the plugin's own version (mojo) / 1.3.1 (MCP tool)
 
 # Maven parent strategy
 parent: standalone                       # standalone|jaiclaw (default: standalone)
@@ -435,7 +435,7 @@ The `parent` field controls the Maven parent POM strategy. This is the most sign
 - Building a project outside the JaiClaw monorepo
 - Distributing to users who may not have `jaiclaw-parent` published
 - You want full control over all dependency versions
-- Deploying to environments where only Maven Central artifacts are available
+- Deploying to environments that resolve JaiClaw from a public repository (2.0.0 is on TapTech Nexus; add its `<repository>` until it reaches Maven Central — see the root README)
 
 **Choose `jaiclaw` when:**
 - Building internal projects that extend the JaiClaw ecosystem
@@ -488,7 +488,7 @@ The only manifest difference is one line: `parent: jaiclaw`. The generated POM i
         <dependency>
             <groupId>io.jaiclaw</groupId>
             <artifactId>jaiclaw-bom</artifactId>
-            <version>1.3.1</version>
+            <version>2.0.0</version>
             <type>pom</type>
             <scope>import</scope>
         </dependency>
@@ -502,7 +502,7 @@ The only manifest difference is one line: `parent: jaiclaw`. The generated POM i
 <parent>
     <groupId>io.jaiclaw</groupId>
     <artifactId>jaiclaw-parent</artifactId>
-    <version>1.3.1</version>
+    <version>2.0.0</version>
     <relativePath/>
 </parent>
 
@@ -561,7 +561,7 @@ shell:> scaffold create --manifest /path/to/my-bot.yml
 
 **Maven Plugin:**
 ```bash
-mvn io.jaiclaw:jaiclaw-maven-plugin:1.3.1:scaffold \
+mvn io.jaiclaw:jaiclaw-maven-plugin:2.0.0:scaffold \
     -Djaiclaw.scaffold.manifest=my-bot.yml \
     -Djaiclaw.scaffold.outputDir=./projects
 ```

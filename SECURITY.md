@@ -7,10 +7,15 @@ best-effort; older lines require an upgrade.
 
 | Version | Supported             |
 | ------- | --------------------- |
-| 1.2.x   | :white_check_mark:    |
-| 1.1.x   | :warning: best-effort |
-| 1.0.x   | :warning: best-effort |
-| < 1.0   | :x: upgrade required  |
+| 2.0.x   | :white_check_mark:    |
+| 1.4.x   | :warning: best-effort |
+| < 1.4   | :x: upgrade required  |
+
+**2.0.0 closes eight HIGH findings that are present in every 1.x release**, including two
+controls that never worked: the request tool profile was not enforced, and
+`jaiclaw.security.jwt.*` / `role-mapping.*` were not bound on Spring Boot 4. Treat the
+upgrade from 1.x as security-relevant ([migration guide](docs/MIGRATION-2.0.md)). 2.0.0 is on
+TapTech Nexus; Maven Central is pending.
 
 **1.2.0 fixed two critical defects present in every earlier release.** If you
 are on 1.1.x or below, treat the upgrade as security-relevant rather than
