@@ -226,7 +226,8 @@ public class JaiClawChannelAutoConfiguration {
                     telegram.verifyWebhook(),
                     telegram.webhookSecretToken(),
                     telegram.maskBotToken(),
-                    strategyType);
+                    strategyType,
+                    telegram.apiBaseUrl());
             return new io.jaiclaw.channel.telegram.TelegramAdapter(
                     config, webhookDispatcher, httpClient, pollingStrategy);
         }

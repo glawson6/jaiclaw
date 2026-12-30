@@ -46,7 +46,8 @@ public class CamelTelegramPollingStrategy implements TelegramPollingStrategy {
         try {
             String telegramUri = "telegram:bots?authorizationToken="
                     + config.botToken()
-                    + "&timeout=" + config.pollingTimeoutSeconds();
+                    + "&timeout=" + config.pollingTimeoutSeconds()
+                    + "&baseUri=RAW(" + config.apiBaseUrl() + ")";
 
             camelContext.addRoutes(new RouteBuilder() {
                 @Override

@@ -39,7 +39,6 @@ public class TelegramAdapter extends AbstractChannelAdapter {
 
     private static final Logger log = LoggerFactory.getLogger(TelegramAdapter.class);
     private static final ObjectMapper MAPPER = new ObjectMapper();
-    private static final String TELEGRAM_API_BASE = "https://api.telegram.org/bot";
 
     private final TelegramConfig config;
     private final WebhookDispatcher webhookDispatcher;
@@ -117,7 +116,7 @@ public class TelegramAdapter extends AbstractChannelAdapter {
      * Attempts Markdown parse mode first; falls back to plain text if Telegram rejects the entities.
      */
     DeliveryResult sendText(String chatId, String text) {
-        String url = TELEGRAM_API_BASE + config.botToken() + "/sendMessage";
+        String url = config.botApiUrl("sendMessage");
 
         // Try with Markdown first
         try {
@@ -151,7 +150,7 @@ public class TelegramAdapter extends AbstractChannelAdapter {
      */
     DeliveryResult sendDocument(String chatId, byte[] fileData, String filename, String caption) {
         try {
-            String url = TELEGRAM_API_BASE + config.botToken() + "/sendDocument";
+            String url = config.botApiUrl("sendDocument");
 
             Map<String, Object> parts = new LinkedHashMap<>();
             parts.put("chat_id", chatId);
@@ -310,7 +309,7 @@ public class TelegramAdapter extends AbstractChannelAdapter {
     byte[] downloadFile(String fileId) {
         try {
             // Step 1: Get file path via getFile API
-            String getFileUrl = TELEGRAM_API_BASE + config.botToken() + "/getFile?file_id=" + fileId;
+            String getFileUrl = config.botApiUrl("getFile?file_id=") + fileId;
             JsonNode fileResponse = httpClient.get(getFileUrl);
 
             String filePath = fileResponse.path("result").path("file_path").asText();
@@ -320,7 +319,7 @@ public class TelegramAdapter extends AbstractChannelAdapter {
             }
 
             // Step 2: Download the file bytes
-            String downloadUrl = "https://api.telegram.org/file/bot" + config.botToken() + "/" + filePath;
+            String downloadUrl = config.fileDownloadUrl(filePath);
             return httpClient.getBytes(downloadUrl);
         } catch (Exception e) {
             log.warn("Failed to download Telegram file fileId={}: {}", fileId, e.getMessage());
@@ -332,7 +331,7 @@ public class TelegramAdapter extends AbstractChannelAdapter {
 
     private void registerWebhook() {
         try {
-            String url = TELEGRAM_API_BASE + config.botToken() + "/setWebhook";
+            String url = config.botApiUrl("setWebhook");
             Map<String, Object> body = new HashMap<>();
             body.put("url", config.webhookUrl());
             body.put("allowed_updates", new String[]{"message"});

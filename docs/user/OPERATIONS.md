@@ -2013,6 +2013,16 @@ The Telegram adapter supports pluggable HTTP clients and polling strategies:
 |---|---|---|
 | `jaiclaw.channels.telegram.http-client` | `default` | HTTP client for Bot API calls. Default uses JDK `HttpClient` with proxy support. |
 | `jaiclaw.channels.telegram.polling-strategy` | `builtin`, `camel` | Polling implementation. `camel` uses Apache Camel's Telegram component (requires `camel-telegram` on classpath). |
+| `jaiclaw.channels.telegram.api-base-url` | URL (default `https://api.telegram.org`) | Bot API root. Calls go to `<base>/bot<token>/<method>`, file downloads to `<base>/file/bot<token>/<path>`; a trailing slash is trimmed. Honoured by the adapter and both polling strategies. Point it at a local Bot API server, or at a closed localhost port / stub in tests so a dummy token never reaches the real API. |
+
+Omitted Telegram properties fall back to working defaults even when only `enabled` and
+`bot-token` are set: `polling-timeout-seconds: 30`, `rate-limit: 10` (messages/minute/user),
+`http-client: jdk`, `polling-strategy: native`, `api-base-url: https://api.telegram.org`. The
+other channels do the same (email `provider: imap`, `imap-port: 993`, `smtp-port: 587`,
+`poll-interval: 60`; signal `mode: http-client`, `poll-interval-seconds: 2`,
+`cli-command: signal-cli`, `tcp-port: 7583`; matrix `sync-timeout-ms: 30000`; sms
+`webhook-path: /webhooks/sms`; google-chat `webhook-path: /webhooks/googlechat`). A numeric
+value of `0` or less is treated as "not set".
 
 The `camel` polling strategy is auto-configured by `CamelPollingAutoConfiguration` when Apache Camel and the Camel Telegram component are on the classpath.
 

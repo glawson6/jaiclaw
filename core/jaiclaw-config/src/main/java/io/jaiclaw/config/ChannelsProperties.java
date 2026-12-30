@@ -1,5 +1,6 @@
 package io.jaiclaw.config;
 
+import org.springframework.boot.context.properties.bind.ConstructorBinding;
 import org.springframework.boot.context.properties.bind.DefaultValue;
 
 import java.util.Arrays;
@@ -91,15 +92,60 @@ public record ChannelsProperties(
             @DefaultValue("true") boolean maskBotToken,
             int rateLimit,
             String httpClient,
-            String pollingStrategy
+            String pollingStrategy,
+            String apiBaseUrl
     ) {
         public static final TelegramProperties DEFAULT = new TelegramProperties(
-                false, null, null, null, 30, true, null, true, 10, "jdk", "native"
+                false, null, null, null, 30, true, null, true, 10, "jdk", "native",
+                "https://api.telegram.org"
         );
 
         /** Webhook mode — Telegram pushes updates to {@code webhook-url}; otherwise long polling. */
         public boolean webhookMode() {
             return webhookUrl != null && !webhookUrl.isBlank();
+        }
+
+        /** Default long-poll timeout for {@code getUpdates}, in seconds. */
+        public static final int DEFAULT_POLLING_TIMEOUT_SECONDS = 30;
+        /** Default per-user inbound limit, in messages per minute. */
+        public static final int DEFAULT_RATE_LIMIT = 10;
+        public static final String DEFAULT_HTTP_CLIENT = "jdk";
+        public static final String DEFAULT_POLLING_STRATEGY = "native";
+        /** Default Bot API root; override to target a local Bot API server or a test stub. */
+        public static final String DEFAULT_API_BASE_URL = "https://api.telegram.org";
+
+        /**
+         * Normalizes omitted properties. Spring Boot's record binder passes
+         * {@code 0} / {@code null} for anything not set in YAML, so a config of
+         * just {@code enabled} + {@code bot-token} must still yield a working
+         * adapter (a {@code 0} rate limit would reject every message, a {@code 0}
+         * polling timeout would busy-poll Telegram).
+         *
+         * <p>{@code @ConstructorBinding} pins the binder to this canonical constructor; the
+         * 11-arg overload below exists only for source compatibility with callers written
+         * before {@code apiBaseUrl} was added.
+         */
+        @ConstructorBinding
+        public TelegramProperties {
+            if (pollingTimeoutSeconds <= 0) pollingTimeoutSeconds = DEFAULT_POLLING_TIMEOUT_SECONDS;
+            if (rateLimit <= 0) rateLimit = DEFAULT_RATE_LIMIT;
+            if (httpClient == null || httpClient.isBlank()) httpClient = DEFAULT_HTTP_CLIENT;
+            if (pollingStrategy == null || pollingStrategy.isBlank()) pollingStrategy = DEFAULT_POLLING_STRATEGY;
+            if (apiBaseUrl == null || apiBaseUrl.isBlank()) {
+                apiBaseUrl = DEFAULT_API_BASE_URL;
+            } else {
+                apiBaseUrl = apiBaseUrl.strip();
+                while (apiBaseUrl.endsWith("/")) apiBaseUrl = apiBaseUrl.substring(0, apiBaseUrl.length() - 1);
+                if (apiBaseUrl.isEmpty()) apiBaseUrl = DEFAULT_API_BASE_URL;
+            }
+        }
+
+        /** Source-compatible pre-{@code apiBaseUrl} constructor (uses {@link #DEFAULT_API_BASE_URL}). */
+        public TelegramProperties(boolean enabled, String botToken, String webhookUrl, String allowedUsers,
+                                  int pollingTimeoutSeconds, boolean verifyWebhook, String webhookSecretToken,
+                                  boolean maskBotToken, int rateLimit, String httpClient, String pollingStrategy) {
+            this(enabled, botToken, webhookUrl, allowedUsers, pollingTimeoutSeconds, verifyWebhook,
+                    webhookSecretToken, maskBotToken, rateLimit, httpClient, pollingStrategy, null);
         }
 
         public Set<String> allowedUserIds() {
@@ -124,6 +170,7 @@ public record ChannelsProperties(
             private int rateLimit = 10;
             private String httpClient = "jdk";
             private String pollingStrategy = "native";
+            private String apiBaseUrl;
 
             public Builder enabled(boolean enabled) { this.enabled = enabled; return this; }
             public Builder botToken(String botToken) { this.botToken = botToken; return this; }
@@ -136,11 +183,12 @@ public record ChannelsProperties(
             public Builder rateLimit(int rateLimit) { this.rateLimit = rateLimit; return this; }
             public Builder httpClient(String httpClient) { this.httpClient = httpClient; return this; }
             public Builder pollingStrategy(String pollingStrategy) { this.pollingStrategy = pollingStrategy; return this; }
+            public Builder apiBaseUrl(String apiBaseUrl) { this.apiBaseUrl = apiBaseUrl; return this; }
 
             public TelegramProperties build() {
                 return new TelegramProperties(enabled, botToken, webhookUrl, allowedUsers,
                         pollingTimeoutSeconds, verifyWebhook, webhookSecretToken, maskBotToken,
-                        rateLimit, httpClient, pollingStrategy);
+                        rateLimit, httpClient, pollingStrategy, apiBaseUrl);
             }
         }
     }
@@ -160,6 +208,20 @@ public record ChannelsProperties(
         public static final EmailProperties DEFAULT = new EmailProperties(
                 false, "imap", null, 993, null, 587, null, null, 60, null
         );
+
+        public static final String DEFAULT_PROVIDER = "imap";
+        public static final int DEFAULT_IMAP_PORT = 993;
+        public static final int DEFAULT_SMTP_PORT = 587;
+        /** Default IMAP polling interval, in seconds. */
+        public static final int DEFAULT_POLL_INTERVAL = 60;
+
+        /** Normalizes omitted properties (the binder passes {@code 0} / {@code null}). */
+        public EmailProperties {
+            if (provider == null || provider.isBlank()) provider = DEFAULT_PROVIDER;
+            if (imapPort <= 0) imapPort = DEFAULT_IMAP_PORT;
+            if (smtpPort <= 0) smtpPort = DEFAULT_SMTP_PORT;
+            if (pollInterval <= 0) pollInterval = DEFAULT_POLL_INTERVAL;
+        }
 
         public Set<String> allowedSenderIds() {
             if (allowedSenders == null || allowedSenders.isBlank()) return Set.of();
@@ -212,6 +274,13 @@ public record ChannelsProperties(
         public static final SmsProperties DEFAULT = new SmsProperties(
                 false, null, null, null, "/webhooks/sms", null
         );
+
+        public static final String DEFAULT_WEBHOOK_PATH = "/webhooks/sms";
+
+        /** Normalizes omitted properties (the binder passes {@code null}). */
+        public SmsProperties {
+            if (webhookPath == null || webhookPath.isBlank()) webhookPath = DEFAULT_WEBHOOK_PATH;
+        }
 
         public Set<String> allowedSenderIds() {
             if (allowedSenders == null || allowedSenders.isBlank()) return Set.of();
@@ -374,6 +443,19 @@ public record ChannelsProperties(
                 false, "http-client", null, null, 2, "signal-cli", 7583, null
         );
 
+        public static final String DEFAULT_MODE = "http-client";
+        public static final int DEFAULT_POLL_INTERVAL_SECONDS = 2;
+        public static final String DEFAULT_CLI_COMMAND = "signal-cli";
+        public static final int DEFAULT_TCP_PORT = 7583;
+
+        /** Normalizes omitted properties (the binder passes {@code 0} / {@code null}). */
+        public SignalProperties {
+            if (mode == null || mode.isBlank()) mode = DEFAULT_MODE;
+            if (pollIntervalSeconds <= 0) pollIntervalSeconds = DEFAULT_POLL_INTERVAL_SECONDS;
+            if (cliCommand == null || cliCommand.isBlank()) cliCommand = DEFAULT_CLI_COMMAND;
+            if (tcpPort <= 0) tcpPort = DEFAULT_TCP_PORT;
+        }
+
         public Set<String> allowedSenderIds() {
             if (allowedSenders == null || allowedSenders.isBlank()) return Set.of();
             return Arrays.stream(allowedSenders.split(","))
@@ -508,6 +590,14 @@ public record ChannelsProperties(
                 false, null, null, null, 30000, null
         );
 
+        /** Default long-poll timeout for {@code /sync}, in milliseconds. */
+        public static final int DEFAULT_SYNC_TIMEOUT_MS = 30000;
+
+        /** Normalizes omitted properties (the binder passes {@code 0}). */
+        public MatrixProperties {
+            if (syncTimeoutMs <= 0) syncTimeoutMs = DEFAULT_SYNC_TIMEOUT_MS;
+        }
+
         public Set<String> allowedSenderIds() {
             if (allowedSenders == null || allowedSenders.isBlank()) return Set.of();
             return Arrays.stream(allowedSenders.split(","))
@@ -549,6 +639,13 @@ public record ChannelsProperties(
         public static final GoogleChatProperties DEFAULT = new GoogleChatProperties(
                 false, null, null, "/webhooks/googlechat", null
         );
+
+        public static final String DEFAULT_WEBHOOK_PATH = "/webhooks/googlechat";
+
+        /** Normalizes omitted properties (the binder passes {@code null}). */
+        public GoogleChatProperties {
+            if (webhookPath == null || webhookPath.isBlank()) webhookPath = DEFAULT_WEBHOOK_PATH;
+        }
 
         public Set<String> allowedSenderIds() {
             if (allowedSenders == null || allowedSenders.isBlank()) return Set.of();

@@ -25,6 +25,10 @@ import java.util.Set;
  *   <li>{@link TelegramPollingStrategyType#CAMEL} — Apache Camel's {@code camel-telegram} consumer</li>
  *   <li>{@link TelegramPollingStrategyType#NATIVE} — hand-rolled loop on a virtual thread (default)</li>
  * </ul>
+ *
+ * <p>{@code apiBaseUrl} is the Bot API root (default {@value #DEFAULT_API_BASE_URL}). Every
+ * call is built as {@code <base>/bot<token>/<method>} and file downloads as
+ * {@code <base>/file/bot<token>/<path>}; point it at a local Bot API server or a test stub.
  */
 public record TelegramConfig(
         String botToken,
@@ -35,15 +39,47 @@ public record TelegramConfig(
         boolean verifyWebhook,
         String webhookSecretToken,
         boolean maskBotToken,
-        TelegramPollingStrategyType pollingStrategyType
+        TelegramPollingStrategyType pollingStrategyType,
+        String apiBaseUrl
 ) {
+    /** The public Telegram Bot API root. */
+    public static final String DEFAULT_API_BASE_URL = "https://api.telegram.org";
+
     public TelegramConfig {
+        apiBaseUrl = normalizeApiBaseUrl(apiBaseUrl);
         if (botToken == null) botToken = "";
         if (webhookUrl == null) webhookUrl = "";
         if (pollingTimeoutSeconds <= 0) pollingTimeoutSeconds = 30;
         if (allowedUserIds == null) allowedUserIds = Set.of();
         if (webhookSecretToken == null) webhookSecretToken = "";
         if (pollingStrategyType == null) pollingStrategyType = TelegramPollingStrategyType.NATIVE;
+    }
+
+    /** Backward-compatible constructor without apiBaseUrl (uses {@value #DEFAULT_API_BASE_URL}). */
+    public TelegramConfig(String botToken, String webhookUrl, boolean enabled,
+                          int pollingTimeoutSeconds, Set<String> allowedUserIds,
+                          boolean verifyWebhook, String webhookSecretToken,
+                          boolean maskBotToken, TelegramPollingStrategyType pollingStrategyType) {
+        this(botToken, webhookUrl, enabled, pollingTimeoutSeconds, allowedUserIds,
+                verifyWebhook, webhookSecretToken, maskBotToken, pollingStrategyType, null);
+    }
+
+    /** Null/blank → {@value #DEFAULT_API_BASE_URL}; trailing slashes are trimmed. */
+    public static String normalizeApiBaseUrl(String apiBaseUrl) {
+        if (apiBaseUrl == null || apiBaseUrl.isBlank()) return DEFAULT_API_BASE_URL;
+        String base = apiBaseUrl.strip();
+        while (base.endsWith("/")) base = base.substring(0, base.length() - 1);
+        return base.isEmpty() ? DEFAULT_API_BASE_URL : base;
+    }
+
+    /** {@code <apiBaseUrl>/bot<token>/<method>} — {@code method} may carry a query string. */
+    public String botApiUrl(String method) {
+        return apiBaseUrl + "/bot" + botToken + "/" + method;
+    }
+
+    /** {@code <apiBaseUrl>/file/bot<token>/<filePath>} — download URL for a {@code getFile} path. */
+    public String fileDownloadUrl(String filePath) {
+        return apiBaseUrl + "/file/bot" + botToken + "/" + filePath;
     }
 
     public TelegramConfig(String botToken, String webhookUrl, boolean enabled) {
@@ -120,6 +156,7 @@ public record TelegramConfig(
         private String webhookSecretToken;
         private boolean maskBotToken = true;
         private TelegramPollingStrategyType pollingStrategyType;
+        private String apiBaseUrl;
 
         public Builder botToken(String botToken) { this.botToken = botToken; return this; }
         public Builder webhookUrl(String webhookUrl) { this.webhookUrl = webhookUrl; return this; }
@@ -130,11 +167,12 @@ public record TelegramConfig(
         public Builder webhookSecretToken(String webhookSecretToken) { this.webhookSecretToken = webhookSecretToken; return this; }
         public Builder maskBotToken(boolean maskBotToken) { this.maskBotToken = maskBotToken; return this; }
         public Builder pollingStrategyType(TelegramPollingStrategyType pollingStrategyType) { this.pollingStrategyType = pollingStrategyType; return this; }
+        public Builder apiBaseUrl(String apiBaseUrl) { this.apiBaseUrl = apiBaseUrl; return this; }
 
         public TelegramConfig build() {
             return new TelegramConfig(
                     botToken, webhookUrl, enabled, pollingTimeoutSeconds, allowedUserIds,
-                    verifyWebhook, webhookSecretToken, maskBotToken, pollingStrategyType);
+                    verifyWebhook, webhookSecretToken, maskBotToken, pollingStrategyType, apiBaseUrl);
         }
     }
 }

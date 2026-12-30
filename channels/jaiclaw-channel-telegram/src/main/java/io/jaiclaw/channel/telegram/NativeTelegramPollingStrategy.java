@@ -26,7 +26,6 @@ import java.util.concurrent.atomic.AtomicLong;
 public class NativeTelegramPollingStrategy implements TelegramPollingStrategy {
 
     private static final Logger log = LoggerFactory.getLogger(NativeTelegramPollingStrategy.class);
-    private static final String TELEGRAM_API_BASE = "https://api.telegram.org/bot";
 
     private final TelegramHttpClient httpClient;
     private final AtomicBoolean running = new AtomicBoolean(false);
@@ -88,7 +87,7 @@ public class NativeTelegramPollingStrategy implements TelegramPollingStrategy {
 
     private void pollUpdates(TelegramConfig config, TelegramUpdateHandler updateHandler)
             throws InterruptedException {
-        String url = TELEGRAM_API_BASE + config.botToken() + "/getUpdates"
+        String url = config.botApiUrl("getUpdates")
                 + "?offset=" + pollingOffset.get()
                 + "&timeout=" + config.pollingTimeoutSeconds()
                 + "&allowed_updates=%5B%22message%22%5D";
@@ -123,7 +122,7 @@ public class NativeTelegramPollingStrategy implements TelegramPollingStrategy {
 
     private void deleteWebhook(TelegramConfig config) {
         try {
-            String url = TELEGRAM_API_BASE + config.botToken() + "/deleteWebhook";
+            String url = config.botApiUrl("deleteWebhook");
             httpClient.get(url);
             log.debug("Deleted existing Telegram webhook (switching to polling)");
         } catch (Exception e) {
