@@ -36,6 +36,12 @@ import java.util.Map;
  * </ul>
  * The MCP surface ({@code CalendarMcpToolProvider}) is separate and already
  * validates its argument against the caller's {@code TenantContext}.
+ *
+ * <p><b>Tool profiles (1.5.0).</b> The definition a subclass passes is re-tagged
+ * by {@link CalendarToolProfiles#withProfiles(ToolDefinition)}: read tools are
+ * visible from {@code MINIMAL} up, write tools from {@code MESSAGING} up, and a
+ * name it does not know stays {@code FULL}-only. Subclasses keep using the
+ * four-argument {@code ToolDefinition} constructor.
  */
 public abstract class AbstractCalendarTool extends AbstractBuiltinTool {
 
@@ -52,7 +58,7 @@ public abstract class AbstractCalendarTool extends AbstractBuiltinTool {
 
     protected AbstractCalendarTool(ToolDefinition definition, CalendarService calendarService,
                                    CalendarProperties properties, ObjectMapper objectMapper) {
-        super(withoutTenantArgument(definition));
+        super(CalendarToolProfiles.withProfiles(withoutTenantArgument(definition)));
         this.calendarService = calendarService;
         this.properties = properties;
         this.objectMapper = objectMapper;
