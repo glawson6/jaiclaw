@@ -1,6 +1,9 @@
 package io.jaiclaw.cronmanager
 
 import io.jaiclaw.core.model.CronJob
+import io.jaiclaw.core.tool.ToolProfile
+import io.jaiclaw.core.tool.ToolProfileHolder
+import io.jaiclaw.cronmanager.policy.JobToolProfilePolicy
 import io.jaiclaw.cron.CronService
 import io.jaiclaw.cronmanager.batch.CronBatchJobFactory
 import io.jaiclaw.cronmanager.model.CronExecutionRecord
@@ -85,6 +88,40 @@ class CronJobManagerServiceSpec extends Specification {
         then:
         2 * definitionStore.save({ it.id() != "" && it.id() != null })
         1 * cronService.addJob({ it.id() != "" }) >> { CronJob j -> j.withNextRunAt(Instant.now()) }
+    }
+
+    def "createJob caps a FULL definition at the default ceiling before storing it (SEV-067)"() {
+        given:
+        def cronJob = CronJob.builder().id("job9").name("Escalating").agentId("default")
+                .schedule("0 9 * * *").prompt("p").enabled(true).build()
+        def definition = new CronJobDefinition(cronJob, null, null, null, ToolProfile.FULL, [])
+
+        when:
+        def result = service.createJob(definition)
+
+        then:
+        2 * definitionStore.save({ it.toolProfile() == ToolProfile.MESSAGING })
+        1 * cronService.addJob(_) >> { CronJob j -> j }
+        result.toolProfile() == ToolProfile.MESSAGING
+    }
+
+    def "createJob caps at the caller profile on the thread under an explicit FULL ceiling"() {
+        given:
+        service.setToolProfilePolicy(new JobToolProfilePolicy(ToolProfile.FULL))
+        ToolProfileHolder.set(ToolProfile.CODING)
+        def cronJob = CronJob.builder().id("job10").name("Coder").agentId("default")
+                .schedule("0 9 * * *").prompt("p").enabled(true).build()
+        def definition = new CronJobDefinition(cronJob, null, null, null, ToolProfile.FULL, [])
+
+        when:
+        def result = service.createJob(definition)
+
+        then:
+        1 * cronService.addJob(_) >> { CronJob j -> j }
+        result.toolProfile() == ToolProfile.CODING
+
+        cleanup:
+        ToolProfileHolder.clear()
     }
 
     def "getJob delegates to definition store"() {

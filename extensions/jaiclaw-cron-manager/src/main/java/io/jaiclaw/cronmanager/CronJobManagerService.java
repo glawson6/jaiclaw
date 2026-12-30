@@ -8,6 +8,7 @@ import io.jaiclaw.cronmanager.model.CronExecutionRecord;
 import io.jaiclaw.cronmanager.model.CronJobDefinition;
 import io.jaiclaw.cronmanager.persistence.CronExecutionStore;
 import io.jaiclaw.cronmanager.persistence.CronJobDefinitionStore;
+import io.jaiclaw.cronmanager.policy.JobToolProfilePolicy;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.batch.core.job.Job;
@@ -35,6 +36,8 @@ public class CronJobManagerService {
     private final CronBatchJobFactory batchJobFactory;
     private final JobLauncher jobLauncher;
     private final TenantGuard tenantGuard;
+    /** Caps a new job's tool profile (SEV-067); replaced by {@link #setToolProfilePolicy}. */
+    private JobToolProfilePolicy toolProfilePolicy = JobToolProfilePolicy.defaults();
 
     public CronJobManagerService(CronJobDefinitionStore definitionStore,
                                  CronExecutionStore executionStore,
@@ -84,6 +87,7 @@ public class CronJobManagerService {
      * Create a new cron job definition and schedule it if enabled.
      */
     public CronJobDefinition createJob(CronJobDefinition definition) {
+        definition = toolProfilePolicy.enforceOnCreate(definition);
         CronJob cronJob = definition.cronJob();
         // Assign ID if not set
         if (cronJob.id() == null || cronJob.id().isBlank()) {
@@ -222,6 +226,14 @@ public class CronJobManagerService {
 
         log.info("Resumed cron job: {} (id={})", def.cronJob().name(), jobId);
         return true;
+    }
+
+    /**
+     * Policy that caps a new job's tool profile at the caller's profile and the operator
+     * ceiling (SEV-067). Defaults to {@link JobToolProfilePolicy#defaults()}.
+     */
+    public void setToolProfilePolicy(JobToolProfilePolicy toolProfilePolicy) {
+        this.toolProfilePolicy = toolProfilePolicy != null ? toolProfilePolicy : JobToolProfilePolicy.defaults();
     }
 
     /**

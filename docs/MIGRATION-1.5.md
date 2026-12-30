@@ -224,3 +224,37 @@ verification on and must supply the key. The gateway app now honours `DISCORD_US
 
 The calendar agent tools no longer offer `tenantId` to the model; a value sent anyway is ignored and
 the session's tenant (or the configured default) is used.
+
+## 13. Cron job tool profiles are capped
+
+**What changed.** A cron-manager job no longer runs with whatever `toolProfile` its creator asked
+for. The effective profile is the least privileged of:
+
+1. the requested `toolProfile` (default `MINIMAL`),
+2. the caller's own tool profile, when the request is authenticated (API key, JWT or OIDC), and
+3. the ceiling `jaiclaw.cron.manager.max-tool-profile`, default **`MESSAGING`**.
+
+A request above the cap is lowered, not refused. `create_job` then starts its result with a line
+such as `Created job <id> with tool profile MESSAGING (requested FULL; capped by the operator
+ceiling jaiclaw.cron.manager.max-tool-profile=MESSAGING)`, stores the lowered profile and logs it
+at INFO. Callers with no known profile (shell commands, `mode: none`, code calling
+`CronJobManagerService.createJob`) are capped by the ceiling only. An unknown `toolProfile` value
+is a tool error naming the valid values instead of an exception.
+
+**Who is affected.** Anyone with `CODING` or `FULL` cron jobs. Jobs already stored in H2 above the
+ceiling keep their stored value but *run* at the ceiling; each one logs a WARN the first time it
+runs.
+
+**Keep the old behaviour.** Raise the ceiling explicitly on the cron-manager app:
+
+```yaml
+jaiclaw:
+  cron:
+    manager:
+      max-tool-profile: CODING   # or FULL — never the default
+```
+
+Even then a job created over MCP never exceeds the profile of the key that created it, so give the
+key that creates `FULL` jobs a `FULL` tool profile (`jaiclaw.security.api-keys[].tool-profile`).
+When the gateway bridges cron-manager tools to its agent, that is the gateway's key — keep it below
+`FULL` so chat users cannot schedule `FULL` jobs.

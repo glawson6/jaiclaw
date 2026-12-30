@@ -12,11 +12,13 @@ import io.jaiclaw.core.tool.ToolProfile;
 import io.jaiclaw.cronmanager.CronJobManagerService;
 import io.jaiclaw.cronmanager.model.CronExecutionRecord;
 import io.jaiclaw.cronmanager.model.CronJobDefinition;
+import io.jaiclaw.cronmanager.policy.JobToolProfilePolicy;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.UUID;
 
 /**
@@ -31,10 +33,17 @@ public class CronManagerMcpToolProvider implements McpToolProvider {
 
     private final CronJobManagerService managerService;
     private final ObjectMapper objectMapper;
+    /** Caps create_job's toolProfile (SEV-067). */
+    private JobToolProfilePolicy profilePolicy = JobToolProfilePolicy.defaults();
 
     public CronManagerMcpToolProvider(CronJobManagerService managerService) {
         this.managerService = managerService;
         this.objectMapper = new ObjectMapper();
+    }
+
+    public CronManagerMcpToolProvider(CronJobManagerService managerService, JobToolProfilePolicy profilePolicy) {
+        this(managerService);
+        this.profilePolicy = profilePolicy != null ? profilePolicy : JobToolProfilePolicy.defaults();
     }
 
     @Override
@@ -104,8 +113,12 @@ public class CronManagerMcpToolProvider implements McpToolProvider {
         String agentId = (String) args.getOrDefault("agentId", "default");
         String timezone = (String) args.getOrDefault("timezone", "UTC");
         boolean enabled = (Boolean) args.getOrDefault("enabled", true);
-        String profileStr = (String) args.getOrDefault("toolProfile", "MINIMAL");
-        ToolProfile toolProfile = ToolProfile.valueOf(profileStr.toUpperCase());
+        Object profileArg = args.get("toolProfile");
+        Optional<ToolProfile> requestedProfile = JobToolProfilePolicy.parse(profileArg == null ? null : profileArg.toString());
+        if (requestedProfile.isEmpty()) {
+            return McpToolResult.error("Invalid 'toolProfile' '" + profileArg + "'. Valid values: "
+                    + JobToolProfilePolicy.validProfileNames());
+        }
 
         if (schedule == null || prompt == null) {
             return McpToolResult.error("'schedule' and 'prompt' are required");
@@ -124,11 +137,15 @@ public class CronManagerMcpToolProvider implements McpToolProvider {
                 .tenantId(tenantId)
                 .build();
 
+        JobToolProfilePolicy.Decision profileDecision = profilePolicy.decideForCurrentCaller(requestedProfile.get());
+        if (profileDecision.clamped()) {
+            profilePolicy.logClamp(cronJob.id(), profileDecision);
+        }
         CronJobDefinition definition = new CronJobDefinition(
-                cronJob, null, null, null, toolProfile, List.of());
+                cronJob, null, null, null, profileDecision.effective(), List.of());
 
         CronJobDefinition created = managerService.createJob(definition);
-        return McpToolResult.success(toJson(created));
+        return McpToolResult.success(JobProfileClampMessage.prefix(created, profileDecision) + toJson(created));
     }
 
     private McpToolResult handleListJobs() throws JacksonException {
@@ -212,7 +229,7 @@ public class CronManagerMcpToolProvider implements McpToolProvider {
             "agentId": {"type": "string", "description": "Agent ID (default: 'default')"},\
             "timezone": {"type": "string", "description": "Timezone for schedule (default: 'UTC')"},\
             "enabled": {"type": "boolean", "description": "Whether job is enabled (default: true)"},\
-            "toolProfile": {"type": "string", "description": "Tool profile: MINIMAL, CODING, MESSAGING, FULL (default: MINIMAL)"}\
+            "toolProfile": {"type": "string", "description": "Tool profile: NONE, MINIMAL, WEBHOOK_SAFE, MESSAGING, CODING, FULL (default: MINIMAL). Capped: the job gets the least privileged of this, your own tool profile and the operator ceiling jaiclaw.cron.manager.max-tool-profile (default MESSAGING); a higher request is lowered, not rejected"}\
             }, "required": ["schedule", "prompt"]}""";
 
     private static final String HISTORY_SCHEMA = """

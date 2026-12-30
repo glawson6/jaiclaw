@@ -41,6 +41,10 @@ public record CronJobDefinition(
         return new CronJobDefinition(updated, provider, model, systemPrompt, toolProfile, skills);
     }
 
+    public CronJobDefinition withToolProfile(ToolProfile updated) {
+        return new CronJobDefinition(cronJob, provider, model, systemPrompt, updated, skills);
+    }
+
     public static Builder builder() { return new Builder(); }
 
     public static final class Builder {

@@ -60,6 +60,15 @@ Upgrade guide: [`docs/MIGRATION-1.5.md`](docs/MIGRATION-1.5.md).
 - **Messaging MCP server authenticated, role-gated and tenant-scoped (SEV-008),**
   with explicit channel allow-lists (empty now means none) and all-or-nothing
   broadcasts (SEV-005b).
+- **Cron jobs cannot run above their creator's tool profile (SEV-067).** `create_job` took
+  `toolProfile` from the caller unchecked, so a chat user at MINIMAL could schedule a FULL job
+  (shell, kubectl) that ran unattended later. A job's profile is now the least privileged of
+  the requested profile, the caller's own profile (when the request is authenticated) and the
+  new ceiling `jaiclaw.cron.manager.max-tool-profile` (default `MESSAGING`). Requests above it
+  are lowered, not rejected; the `create_job` result says so, and the stored job holds the
+  lowered profile. Jobs already stored above the ceiling run at the ceiling, with a WARN once
+  per job. An unknown `toolProfile` is now a tool error listing the valid values. Set the
+  ceiling to `CODING` or `FULL` explicitly to keep such jobs.
 
 ### Security
 

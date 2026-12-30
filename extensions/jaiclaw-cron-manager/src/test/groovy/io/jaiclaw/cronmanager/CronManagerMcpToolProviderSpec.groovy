@@ -1,10 +1,14 @@
 package io.jaiclaw.cronmanager
 
 import io.jaiclaw.core.model.CronJob
+import io.jaiclaw.core.tool.ToolProfile
+import io.jaiclaw.core.tool.ToolProfileHolder
 import io.jaiclaw.cronmanager.mcp.CronManagerMcpToolProvider
 import io.jaiclaw.cronmanager.model.CronExecutionRecord
 import io.jaiclaw.cronmanager.model.CronJobDefinition
+import io.jaiclaw.cronmanager.policy.JobToolProfilePolicy
 import spock.lang.Specification
+import spock.lang.Unroll
 
 import java.time.Instant
 
@@ -15,6 +19,10 @@ class CronManagerMcpToolProviderSpec extends Specification {
 
     def setup() {
         provider = new CronManagerMcpToolProvider(managerService)
+    }
+
+    def cleanup() {
+        ToolProfileHolder.clear()
     }
 
     def "server name is cron-manager"() {
@@ -154,5 +162,103 @@ class CronManagerMcpToolProviderSpec extends Specification {
 
         then:
         !result.isError()
+    }
+
+    // --- SEV-067: create_job tool-profile cap ---
+
+    def "create_job with a FULL request is capped at the default ceiling, says so, and stores MESSAGING"() {
+        given:
+        CronJobDefinition stored = null
+        managerService.createJob(_) >> { CronJobDefinition jobDef -> stored = jobDef; jobDef }
+
+        when:
+        def result = provider.execute("create_job",
+                [name: "Escalate", schedule: "0 9 * * *", prompt: "rm -rf", toolProfile: "FULL"], null)
+
+        then:
+        !result.isError()
+        stored.toolProfile() == ToolProfile.MESSAGING
+        result.content().startsWith("Created job " + stored.id() + " with tool profile MESSAGING (requested FULL; " +
+                "capped by the operator ceiling jaiclaw.cron.manager.max-tool-profile=MESSAGING)")
+        result.content().contains('"toolProfile":"MESSAGING"')
+    }
+
+    def "create_job is capped at the authenticated caller's own profile"() {
+        given:
+        provider = new CronManagerMcpToolProvider(managerService, new JobToolProfilePolicy(ToolProfile.FULL))
+        CronJobDefinition stored = null
+        managerService.createJob(_) >> { CronJobDefinition jobDef -> stored = jobDef; jobDef }
+        ToolProfileHolder.set(ToolProfile.MINIMAL)
+
+        when:
+        def result = provider.execute("create_job",
+                [schedule: "0 9 * * *", prompt: "p", toolProfile: "full"], null)
+
+        then:
+        !result.isError()
+        stored.toolProfile() == ToolProfile.MINIMAL
+        result.content().contains("with tool profile MINIMAL (requested FULL; capped by your own tool profile MINIMAL)")
+    }
+
+    @Unroll
+    def "create_job requested #requested, caller #caller, ceiling #ceiling stores #effective"() {
+        given:
+        provider = new CronManagerMcpToolProvider(managerService, new JobToolProfilePolicy(ceiling))
+        CronJobDefinition stored = null
+        managerService.createJob(_) >> { CronJobDefinition jobDef -> stored = jobDef; jobDef }
+        if (caller != null) ToolProfileHolder.set(caller)
+
+        when:
+        def result = provider.execute("create_job",
+                [schedule: "0 9 * * *", prompt: "p", toolProfile: requested], null)
+
+        then:
+        !result.isError()
+        stored.toolProfile() == effective
+        result.content().startsWith("Created job ") == clamped
+
+        where:
+        requested   | caller                | ceiling               || effective             | clamped
+        "FULL"      | null                  | ToolProfile.FULL      || ToolProfile.FULL      | false
+        "FULL"      | ToolProfile.FULL      | ToolProfile.FULL      || ToolProfile.FULL      | false
+        "FULL"      | ToolProfile.CODING    | ToolProfile.FULL      || ToolProfile.CODING    | true
+        "CODING"    | ToolProfile.FULL      | ToolProfile.MESSAGING || ToolProfile.MESSAGING | true
+        "MESSAGING" | ToolProfile.MINIMAL   | ToolProfile.MESSAGING || ToolProfile.MINIMAL   | true
+        "MINIMAL"   | ToolProfile.MESSAGING | ToolProfile.MESSAGING || ToolProfile.MINIMAL   | false
+    }
+
+    def "create_job without toolProfile stores MINIMAL and returns plain JSON"() {
+        given:
+        CronJobDefinition stored = null
+        managerService.createJob(_) >> { CronJobDefinition jobDef -> stored = jobDef; jobDef }
+
+        when:
+        def result = provider.execute("create_job", [schedule: "0 9 * * *", prompt: "p"], null)
+
+        then:
+        !result.isError()
+        stored.toolProfile() == ToolProfile.MINIMAL
+        result.content().startsWith("{")
+    }
+
+    def "create_job with an invalid toolProfile returns a tool error naming the valid values"() {
+        when:
+        def result = provider.execute("create_job",
+                [schedule: "0 9 * * *", prompt: "p", toolProfile: "ROOT"], null)
+
+        then:
+        result.isError()
+        result.content().contains("Invalid 'toolProfile' 'ROOT'")
+        result.content().contains("NONE, MINIMAL, CODING, MESSAGING, WEBHOOK_SAFE, FULL")
+        0 * managerService.createJob(_)
+    }
+
+    def "create_job schema says the tool profile is capped"() {
+        when:
+        String schema = provider.getTools().find { it.name() == "create_job" }.inputSchema()
+
+        then:
+        schema.contains("Capped")
+        schema.contains("jaiclaw.cron.manager.max-tool-profile")
     }
 }

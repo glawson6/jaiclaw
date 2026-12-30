@@ -13,6 +13,7 @@ import io.jaiclaw.cronmanager.mcp.CronManagerMcpToolProvider;
 import io.jaiclaw.cronmanager.model.CronJobDefinition;
 import io.jaiclaw.cronmanager.persistence.CronExecutionStore;
 import io.jaiclaw.cronmanager.persistence.CronJobDefinitionStore;
+import io.jaiclaw.cronmanager.policy.JobToolProfilePolicy;
 import org.springframework.batch.core.launch.JobLauncher;
 import org.springframework.batch.core.repository.JobRepository;
 import org.springframework.boot.autoconfigure.AutoConfiguration;
@@ -33,8 +34,9 @@ import org.springframework.transaction.PlatformTransactionManager;
 class CronManagerAutoConfiguration {
 
     @Bean
-    CronAgentFactory cronAgentFactory(SessionManager sessionManager, AgentRuntime agentRuntime) {
-        return new CronAgentFactory(sessionManager, agentRuntime);
+    CronAgentFactory cronAgentFactory(SessionManager sessionManager, AgentRuntime agentRuntime,
+                                      ObjectProvider<JobToolProfilePolicy> profilePolicyProvider) {
+        return new CronAgentFactory(sessionManager, agentRuntime, policy(profilePolicyProvider));
     }
 
     @Bean
@@ -71,18 +73,30 @@ class CronManagerAutoConfiguration {
                                                 CronService cronService,
                                                 CronBatchJobFactory batchJobFactory,
                                                 JobLauncher jobLauncher,
-                                                TenantGuard tenantGuard) {
-        return new CronJobManagerService(definitionStore, executionStore, cronService,
-                batchJobFactory, jobLauncher, tenantGuard);
+                                                TenantGuard tenantGuard,
+                                                ObjectProvider<JobToolProfilePolicy> profilePolicyProvider) {
+        CronJobManagerService service = new CronJobManagerService(definitionStore, executionStore,
+                cronService, batchJobFactory, jobLauncher, tenantGuard);
+        service.setToolProfilePolicy(policy(profilePolicyProvider));
+        return service;
     }
 
     @Bean
-    CronManagerMcpToolProvider cronManagerMcpToolProvider(CronJobManagerService managerService) {
-        return new CronManagerMcpToolProvider(managerService);
+    CronManagerMcpToolProvider cronManagerMcpToolProvider(CronJobManagerService managerService,
+                                                          ObjectProvider<JobToolProfilePolicy> profilePolicyProvider) {
+        return new CronManagerMcpToolProvider(managerService, policy(profilePolicyProvider));
     }
 
     @Bean
     CronManagerLifecycle cronManagerLifecycle(CronJobManagerService managerService) {
         return new CronManagerLifecycle(managerService);
+    }
+
+    /**
+     * The job tool-profile policy bean from {@code CronManagerToolProfilePolicyAutoConfiguration},
+     * or the default policy (MESSAGING ceiling) when this configuration is used on its own.
+     */
+    private static JobToolProfilePolicy policy(ObjectProvider<JobToolProfilePolicy> provider) {
+        return provider.getIfAvailable(JobToolProfilePolicy::defaults);
     }
 }

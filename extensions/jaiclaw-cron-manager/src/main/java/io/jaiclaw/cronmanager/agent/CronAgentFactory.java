@@ -10,6 +10,7 @@ import io.jaiclaw.core.tenant.DefaultTenantContext;
 import io.jaiclaw.core.tenant.TenantContextHolder;
 import io.jaiclaw.core.tool.ToolProfile;
 import io.jaiclaw.cronmanager.model.CronJobDefinition;
+import io.jaiclaw.cronmanager.policy.JobToolProfilePolicy;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -25,10 +26,18 @@ public class CronAgentFactory {
 
     private final SessionManager sessionManager;
     private final AgentRuntime agentRuntime;
+    /** Caps the stored profile at the operator ceiling at run time (SEV-067). */
+    private JobToolProfilePolicy profilePolicy = JobToolProfilePolicy.defaults();
 
     public CronAgentFactory(SessionManager sessionManager, AgentRuntime agentRuntime) {
         this.sessionManager = sessionManager;
         this.agentRuntime = agentRuntime;
+    }
+
+    public CronAgentFactory(SessionManager sessionManager, AgentRuntime agentRuntime,
+                            JobToolProfilePolicy profilePolicy) {
+        this(sessionManager, agentRuntime);
+        this.profilePolicy = profilePolicy != null ? profilePolicy : JobToolProfilePolicy.defaults();
     }
 
     /**
@@ -44,7 +53,7 @@ public class CronAgentFactory {
         String tenantId = jobDef.cronJob().tenantId();
         String sessionKey = "cron:" + jobId + ":" + runId;
         String prompt = jobDef.cronJob().prompt();
-        ToolProfile toolProfile = jobDef.toolProfile();
+        ToolProfile toolProfile = profilePolicy.enforceAtRunTime(jobDef);
 
         log.info("Executing cron job '{}' (id={}, runId={}) with profile {}",
                 jobDef.cronJob().name(), jobId, runId, toolProfile);
