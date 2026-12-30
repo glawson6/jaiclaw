@@ -27,5 +27,6 @@
         <module>jaiclaw-channel-line</module>
         <module>jaiclaw-channel-matrix</module>
         <module>jaiclaw-channel-googlechat</module>
+        <module>jaiclaw-channel-macos</module>
     </modules>
 </project>
