@@ -435,7 +435,7 @@ The `parent` field controls the Maven parent POM strategy. This is the most sign
 - Building a project outside the JaiClaw monorepo
 - Distributing to users who may not have `jaiclaw-parent` published
 - You want full control over all dependency versions
-- Deploying to environments that resolve JaiClaw from a public repository (2.0.0 is on TapTech Nexus; add its `<repository>` until it reaches Maven Central — see the root README)
+- Deploying to environments where only Maven Central artifacts are available
 
 **Choose `jaiclaw` when:**
 - Building internal projects that extend the JaiClaw ecosystem

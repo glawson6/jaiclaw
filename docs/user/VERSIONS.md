@@ -4,12 +4,10 @@ This document tracks notable changes between JaiClaw releases.
 
 ## 2.0.0 (2026-12-30)
 
-**Where:** TapTech Nexus, `https://tooling.taptech.net/repository/maven-releases/`, plus the
-`jaiclaw-cli` image `tooling.taptech.net:5000/jaiclaw-cli:2.0.0`. **Maven Central: pending.**
-Central blocked the upload because the `io.jaiclaw` namespace is over its monthly
-file-count limit; the same tag is published there once Sonatype raises it. Until then add
-the Nexus `<repository>` (and `<pluginRepository>` for `jaiclaw-maven-plugin`), as shown in the
-root README.
+**Where:** Maven Central (2026-12-31) and TapTech Nexus (2026-12-30), plus the `jaiclaw-cli`
+image `tooling.taptech.net:5000/jaiclaw-cli:2.0.0`. Central briefly blocked the upload over
+the namespace's monthly file-count limit; Sonatype extended the grace period. From 2.0.0 a
+release sends only the required `.md5`/`.sha1` checksums (1,628 files instead of 2,442).
 
 A major version: secure-by-default behaviour changes and removed public constructors.
 Every change and its opt-out: [`docs/MIGRATION-2.0.md`](../MIGRATION-2.0.md). Release notes:

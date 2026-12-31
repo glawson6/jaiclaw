@@ -1,6 +1,6 @@
 # JaiClaw Compliance Guide (GDPR + HIPAA)
 
-**Framework version:** 0.9.3+. Latest: 2.0.0 (TapTech Nexus; Maven Central has 1.4.0)
+**Framework version:** 0.9.3+. Latest: 2.0.0 (Maven Central)
 **Audience:** operators and architects evaluating JaiClaw for deployments subject to GDPR (EU personal data) or HIPAA (US Protected Health Information).
 
 > **Looking for federal frameworks?** Section 508, FedRAMP, FISMA, NIST 800-53, FIPS 140-3, and CMMC 2.0 each have a dedicated deep-dive under [`docs/compliance/`](../compliance/README.md) with rating tables, control-inheritance matrices, and per-regulation opt-in / opt-out YAML. This document remains the canonical GDPR + HIPAA operator guide (concrete YAML recipes, deployment walkthroughs, retention runbook).

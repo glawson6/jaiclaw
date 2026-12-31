@@ -26,7 +26,7 @@ positioning doc lives in the private hub.)
 | If you... | Use | Time to first response |
 |---|---|---|
 | Just want to see it work | `./quickstart.sh` (Docker) | 10–20 min first build, ~2 min after |
-| Want to embed it in a Spring Boot app | BOM import from TapTech Nexus | 30 min |
+| Want to embed it in a Spring Boot app | Maven Central import | 30 min |
 | Want to script against it from another Java tool | `./start.sh cli` (Docker CLI, no Java needed locally) | 5 min |
 | Want to run on bare metal (no Docker) | `./start.sh local` | 5 min once `JAVA_HOME=21` is set |
 
@@ -99,20 +99,9 @@ you've set one).
 
 ### Path 2 — Embed in your own Spring Boot app
 
-`2.0.0` is on **TapTech Nexus** (public, no credentials). Maven Central has 1.4.0;
-2.0.0 follows there once Sonatype raises the namespace's file limit. Add the
-repository, then import the BOM:
+`2.0.0` is on **Maven Central** — no `<repositories>` block, no snapshot repos, no credentials. Just import the BOM:
 
 ```xml
-<repositories>
-  <repository>
-    <id>taptech-releases</id>
-    <url>https://tooling.taptech.net/repository/maven-releases/</url>
-    <releases><enabled>true</enabled></releases>
-    <snapshots><enabled>false</enabled></snapshots>
-  </repository>
-</repositories>
-
 <dependencyManagement>
   <dependencies>
     <dependency>
@@ -137,7 +126,7 @@ repository, then import the BOM:
 </dependencies>
 ```
 
-If you use `jaiclaw-maven-plugin`, add the same URL as a `<pluginRepository>`.
+The same artifacts are mirrored on TapTech Nexus (`https://tooling.taptech.net/repository/maven-releases/`) for adopters already wired to it.
 
 **2.0.0 is secure by default.** The starter brings `jaiclaw-security` (API-key
 auth), and agents only get `MINIMAL` tools unless you grant more. For a local

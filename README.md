@@ -17,7 +17,7 @@
   <a href="https://spring.io/projects/spring-boot"><img src="https://img.shields.io/badge/Spring%20Boot-4.1.3-6DB33F?logo=springboot&logoColor=white" alt="Spring Boot 4.1.3"></a>
   <a href="https://docs.spring.io/spring-ai/reference/"><img src="https://img.shields.io/badge/Spring%20AI-2.0.1-6DB33F?logo=spring&logoColor=white" alt="Spring AI 2.0.1"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/License-Apache%202.0-blue" alt="License"></a>
-  <a href="https://tooling.taptech.net/repository/maven-releases/io/jaiclaw/jaiclaw-bom/"><img src="https://img.shields.io/badge/TapTech%20Nexus-2.0.0-blue" alt="TapTech Nexus 2.0.0"></a> <a href="https://central.sonatype.com/artifact/io.jaiclaw/jaiclaw-bom"><img src="https://img.shields.io/badge/Maven%20Central-1.4.0-lightgrey" alt="Maven Central 1.4.0"></a>
+  <a href="https://central.sonatype.com/artifact/io.jaiclaw/jaiclaw-bom"><img src="https://img.shields.io/badge/Maven%20Central-2.0.0-blue" alt="Maven Central 2.0.0"></a>
 </p>
 
 <p align="center">
@@ -36,7 +36,7 @@ JaiClaw *(pronounced "Jay-Claw")* is a Java framework for building production AI
 
 Built on Java 21, Spring Boot 4.1.4, Spring AI 2.0.4, Embabel Agent 1.5.6, Spring Shell 4.0.4, and Apache Camel 4.23.0 LTS — JaiClaw treats the AI agent runtime the way Spring Boot treats the web tier: a Java library with explicit SPIs, a published BOM, conditional auto-configuration, and an API stability program. Bring it in via the JaiClaw BOM, compose the starters you need, implement the SPIs your business requires, ship.
 
-**2.0.0 released to TapTech Nexus** on 2026-12-30 — the *secure-by-default* release. The caller's tool profile is now enforced and defaults to `MINIMAL`, `shell_exec` runs without a shell, `kubectl_exec` is read-only, the starter ships `jaiclaw-security`, webhook signatures are verified, and the MCP client only bridges allow-listed tools. It also adds reminders (`jaiclaw-reminders`, `jaiclaw-calendar-api`) and a macOS notification channel ([notes](releases/release-2.0.0.md), [SECURITY.md](SECURITY.md)). **Maven Central is pending**: Central blocked the upload because the namespace is over its monthly file limit, and 2.0.0 will be published there from the same tag once Sonatype raises it. Until then, add the Nexus repository below.
+**2.0.0 released to Maven Central** on 2026-12-31 (TapTech Nexus 2026-12-30) — the *secure-by-default* release. The caller's tool profile is now enforced and defaults to `MINIMAL`, `shell_exec` runs without a shell, `kubectl_exec` is read-only, the starter ships `jaiclaw-security`, webhook signatures are verified, and the MCP client only bridges allow-listed tools. It also adds reminders (`jaiclaw-reminders`, `jaiclaw-calendar-api`) and a macOS notification channel ([notes](releases/release-2.0.0.md), [SECURITY.md](SECURITY.md)).
 
 > **Adopters coming from 1.x must read the [migration guide](docs/MIGRATION-2.0.md).** 2.0.0 changes defaults (tool profile, shell, kubectl, security, webhooks) and removes several public constructors. Each change has an opt-out.
 
@@ -54,28 +54,11 @@ It started as a ground-up Java port of [OpenClaw](https://github.com/openclaw/op
 
 For Java teams building their own AI agent product on top of a proven foundation. Pull JaiClaw via the BOM, compose the [Spring Boot starters](jaiclaw-starters/) you need, implement the SPIs for your business domain. The framework gets out of your way.
 
-#### <a name="distribution"></a>Distribution — 2.0.0 on TapTech Nexus
+#### <a name="distribution"></a>Distribution — 2.0.0 on Maven Central
 
-2.0.0 is published to **TapTech Nexus** (public, no credentials). Add the repository, and the plugin repository if you use `jaiclaw-maven-plugin`, then import the BOM:
+2.0.0 is published to **Maven Central**. No `<repositories>` block, no credentials — the BOM import is all adopters need:
 
 ```xml
-<repositories>
-    <repository>
-        <id>taptech-releases</id>
-        <url>https://tooling.taptech.net/repository/maven-releases/</url>
-        <releases><enabled>true</enabled></releases>
-        <snapshots><enabled>false</enabled></snapshots>
-    </repository>
-</repositories>
-<pluginRepositories>
-    <pluginRepository>
-        <id>taptech-releases</id>
-        <url>https://tooling.taptech.net/repository/maven-releases/</url>
-        <releases><enabled>true</enabled></releases>
-        <snapshots><enabled>false</enabled></snapshots>
-    </pluginRepository>
-</pluginRepositories>
-
 <dependencyManagement>
     <dependencies>
         <dependency>
@@ -89,7 +72,20 @@ For Java teams building their own AI agent product on top of a proven foundation
 </dependencyManagement>
 ```
 
-**Maven Central.** 2.0.0 is not on Central yet (see above); once it is, the `<repositories>` block becomes optional. The latest release on Central is **1.4.0**, which needs no repository block. The examples and runnable apps (`jaiclaw-gateway-app`, `jaiclaw-shell`, `jaiclaw-cron-manager-app`) are not published as Maven artifacts from 2.0.0; the CLI ships as the `tooling.taptech.net:5000/jaiclaw-cli` container image, and the gateway and shell are built from source.
+**Alternative mirror — TapTech Nexus.** The same 2.0.0 artifacts are at `https://tooling.taptech.net/repository/maven-releases/` (public, no credentials). Adopters already wired for Nexus can keep pointing there; there is no functional difference.
+
+```xml
+<repositories>
+    <repository>
+        <id>taptech-releases</id>
+        <url>https://tooling.taptech.net/repository/maven-releases/</url>
+        <releases><enabled>true</enabled></releases>
+        <snapshots><enabled>false</enabled></snapshots>
+    </repository>
+</repositories>
+```
+
+The examples and runnable apps (`jaiclaw-gateway-app`, `jaiclaw-shell`, `jaiclaw-cron-manager-app`) are not published as Maven artifacts from 2.0.0; the CLI ships as the `tooling.taptech.net:5000/jaiclaw-cli` container image, and the gateway and shell are built from source.
 
 **Snapshots** of the next version are at `https://tooling.taptech.net/repository/maven-snapshots/`. See [releases/release-2.0.0.md](releases/release-2.0.0.md) for the changelog and [docs/user/VERSIONS.md](docs/user/VERSIONS.md) for every release.
 
