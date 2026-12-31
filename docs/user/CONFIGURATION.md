@@ -301,7 +301,11 @@ jaiclaw:
 ```
 
 All three modes emit the same response headers (HSTS,
-X-Frame-Options, Referrer-Policy, X-Content-Type-Options).
+X-Frame-Options, Referrer-Policy, X-Content-Type-Options). `X-Frame-Options: DENY`
+stops any page of the app being shown in another page's iframe; to serve pages that
+others embed, keep those paths out of Spring Security with a `WebSecurityCustomizer`
+(never your own `SecurityFilterChain`, which replaces JaiClaw's) — see
+[OPERATIONS.md § Paths outside JaiClaw's security](OPERATIONS.md#paths-outside-jaiclaws-security-pages-others-embed-public-static-content).
 
 Optional `security-hardened` Spring profile flips on all hardening
 flags at once. Use `SPRING_PROFILES_ACTIVE=security-hardened` in

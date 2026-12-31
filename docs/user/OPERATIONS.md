@@ -1037,7 +1037,50 @@ following response headers on every request:
 
 CSP is **not** currently configured (the variety of channel-adapter
 embedded UIs makes a one-size-fits-all CSP painful). Configure your own
-via a `SecurityFilterChain` override if your deployment needs it.
+via a `SecurityFilterChain` override if your deployment needs it — but read
+*Paths outside JaiClaw's security* below first: an application's own
+`SecurityFilterChain` **replaces** JaiClaw's chain, authentication included.
+
+### Paths outside JaiClaw's security (pages others embed, public static content)
+
+`X-Frame-Options: DENY` is set on every response, in every mode, and there is no
+property to change it. That is right for the API and the admin pages, and wrong for
+pages that are *meant* to be shown inside another page's `<iframe>`: a TV receiver
+framing a hosted screen, a kiosk shell, a dashboard embedding a widget. The browser
+refuses to draw them (`Refused to display '…' in a frame because it set
+'X-Frame-Options' to 'deny'`), and the embedding page shows an empty frame.
+
+Keep such paths out of Spring Security with a `WebSecurityCustomizer`:
+
+```java
+@Bean
+WebSecurityCustomizer publicEmbeddablePaths() {
+    return web -> web.ignoring().requestMatchers("/display/**");
+}
+```
+
+- **What it does.** Requests matching the pattern skip Spring Security entirely: no
+  security headers, no authentication, no CSRF, no rate limit filter. Every other path
+  keeps JaiClaw's chain unchanged.
+- **Use it only for content that is public anyway** — static pages, assets, a page a
+  device embeds. Never for an endpoint that reads or writes data on a caller's behalf.
+  If such a path needs its own access control, enforce it in a servlet filter of your
+  own (it is outside Spring Security, so ignoring does not bypass it).
+- **Not a `SecurityFilterChain`.** JaiClaw creates its chain for each mode only when the
+  application declares none (`@ConditionalOnMissingBean(SecurityFilterChain.class)`).
+  A chain added just to relax one path silently removes JaiClaw's chain, and with it
+  API-key or JWT authentication, for every path. A `WebSecurityCustomizer` adds no chain.
+- Spring Security logs one WARN at startup that it is "asked to ignore" the pattern.
+  That is expected; it recommends `permitAll()` instead, which would still send
+  `DENY` and so does not solve framing.
+- **Test it over real HTTP**, not MockMvc: request the path and check there is no
+  `X-Frame-Options` header, and that an API path still has `DENY`. Better still, load
+  the page inside an `<iframe>` from another origin, which is what failed in practice:
+  a test that loads the page top-level passes while every framed copy stays blank.
+
+First seen in the TapTech pixel display SDK after its 2.0.0 upgrade: its TV receivers
+frame `/display/**` pages and went black (the SDK's `pixel-web-display-web` now ships
+the bean above).
 
 ---
 

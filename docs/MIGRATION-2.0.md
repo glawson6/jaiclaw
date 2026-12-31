@@ -114,6 +114,12 @@ bind (`server.address: 127.0.0.1`) or `allow-none-on-public-bind: true`, and **f
 - Set `jaiclaw.security.production: true` in production so a stray `mode: none` fails the deploy.
 - WebFlux-only apps consuming the starter now have Spring Security on the classpath; Boot's default
   reactive security engages unless you provide a `SecurityWebFilterChain`.
+- **Apps that serve pages shown inside an iframe** (a device's receiver, a kiosk, an embedded widget) break:
+  every response now carries `X-Frame-Options: DENY`, even in `mode: none`, and the browser leaves the frame
+  empty. Keep those paths out of Spring Security with a `WebSecurityCustomizer`
+  (`web -> web.ignoring().requestMatchers("/display/**")`), not a `SecurityFilterChain`, which would replace
+  JaiClaw's chain and its authentication. See
+  [OPERATIONS.md § Paths outside JaiClaw's security](user/OPERATIONS.md#paths-outside-jaiclaws-security-pages-others-embed-public-static-content).
 
 ## 5. Blank roles no longer admit anonymous callers
 
