@@ -30,9 +30,17 @@
         </developer>
     </developers>
 
-    <scm>
-        <connection>scm:git:git://github.com/glawson6/jaiclaw.git</connection>
-        <developerConnection>scm:git:ssh://github.com:glawson6/jaiclaw.git</developerConnection>
+    <!-- Every published POM points at the exact source of its release: scripts/set-scm-tag.sh
+         sets <tag> and <url> to v<version> on the release commit (release.sh) and back to
+         HEAD / main afterwards. The append.path attributes stop Maven from appending each
+         child's artifactId, which produced URLs that do not exist (module directories
+         differ from artifactIds). -->
+    <scm child.scm.connection.inherit.append.path="false"
+         child.scm.developerConnection.inherit.append.path="false"
+         child.scm.url.inherit.append.path="false">
+        <connection>scm:git:https://github.com/glawson6/jaiclaw.git</connection>
+        <developerConnection>scm:git:ssh://git@github.com/glawson6/jaiclaw.git</developerConnection>
+        <tag>HEAD</tag>
         <url>https://github.com/glawson6/jaiclaw/tree/main</url>
     </scm>
 

@@ -14,6 +14,15 @@ hints, full lists of new examples), see `releases/release-X.Y.Z.md`.
 Owed after 2.0.0: Part E Logto adapter; per-tool OAuth scopes; the A2A / checkpoint
 scope in `docs/issues/IMPLEMENTATION-PLAN-1.3.0.md`.
 
+### Changed — build
+
+- **Published POMs name their release tag.** `<scm>` now carries `<tag>` and a
+  `tree/<tag>` URL; `scripts/set-scm-tag.sh` sets them to `vX.Y.Z` on the release commit
+  and back to `HEAD` / `main` afterwards. Child modules no longer append their artifactId
+  to the inherited SCM URLs, which produced links that did not exist.
+- **Only the required checksums go to Maven Central** (`.md5`, `.sha1`): 4 files per
+  artifact instead of 6.
+
 ## [2.0.0] - 2026-12-30
 
 A major version: secure-by-default behaviour changes plus removed public constructors.
