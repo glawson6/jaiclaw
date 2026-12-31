@@ -1247,6 +1247,11 @@
                                  publishes; verification happens against repo1 afterwards. -->
                             <waitUntil>validated</waitUntil>
                             <ignorePublishedComponents>true</ignorePublishedComponents>
+                            <!-- Central requires only .md5 and .sha1; .sha256/.sha512 are
+                                 optional but count toward the monthly file limit. "required"
+                                 cuts a release from 6 to 4 files per artifact (2,442 -> 1,628
+                                 for 2.0.0). See docs/dev/CENTRAL-PUBLISHING-LIMITS-2026-12-01.md. -->
+                            <checksums>required</checksums>
                         </configuration>
                     </plugin>
 

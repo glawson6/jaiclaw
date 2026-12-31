@@ -73,6 +73,8 @@
                             <autoPublish>true</autoPublish>
                             <waitUntil>validated</waitUntil>
                             <ignorePublishedComponents>true</ignorePublishedComponents>
+                            <!-- Only the required .md5/.sha1 checksums; see the root pom. -->
+                            <checksums>required</checksums>
                         </configuration>
                     </plugin>
                     <plugin>

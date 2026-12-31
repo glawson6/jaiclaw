@@ -23,9 +23,22 @@ The design below (keep unwanted modules out of the release reactor behind
   Nexus, including the two the plugin needs); it stays on the examples parent and on
   each runnable app. Both repositories now receive the same 131 modules.
 
-Release reactor: **131 modules**, ending with `jaiclaw-maven-plugin`. Estimated Central
-footprint about 2,400 files — still over the free 1,167, so §6 step 2 (ask Sonatype)
-remains necessary.
+**Checksums (2026-12-31):** `central-publishing-maven-plugin` defaults to
+`<checksums>all</checksums>` (MD5, SHA-1, SHA-256, SHA-512). Central requires only `.md5`
+and `.sha1` — "`.sha256` and `.sha512` are supported but not mandatory" — so both POMs now set
+`<checksums>required</checksums>`: 4 files per artifact instead of 6. Sources and javadoc
+jars cannot be dropped: Central requires both for every jar, and a placeholder jar still
+counts as a file.
+
+| 2.0.0 bundle (407 artifacts) | Files |
+|---|---:|
+| `checksums=all` (as uploaded 2026-12-30) | 2,442 |
+| `checksums=required` | 1,628 |
+| free monthly threshold | 1,167 |
+
+Release reactor: **131 modules**, ending with `jaiclaw-maven-plugin`. Central footprint
+1,628 files with required-only checksums — still over the free 1,167, so §6 step 2 (ask
+Sonatype) remains necessary.
 
 ## 1. The problem
 
